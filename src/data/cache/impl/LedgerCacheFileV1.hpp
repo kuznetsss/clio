@@ -14,7 +14,10 @@
 
 namespace data::cache::impl {
 
-class LedgerCacheFile {
+/**
+ * @brief Reads and writes the version 1 ledger cache file format.
+ */
+class LedgerCacheFileV1 {
 public:
     struct Header {
         uint32_t version = kVersion;
@@ -39,7 +42,7 @@ public:
     using DataView = DataBase<LedgerCache::CacheMap const&>;
     using Data = DataBase<LedgerCache::CacheMap>;
 
-    LedgerCacheFile(std::string path);
+    LedgerCacheFileV1(std::string path);
 
     std::expected<void, std::string>
     write(DataView dataView);

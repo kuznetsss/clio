@@ -10,7 +10,7 @@ target_sources(
         cache/LedgerCacheLoadingState.cpp
         cache/LedgerCacheSaver.cpp
         cache/impl/InputFile.cpp
-        cache/impl/LedgerCacheFile.cpp
+        cache/impl/LedgerCacheFileV1.cpp
         cache/impl/OutputFile.cpp
         cassandra/impl/Future.cpp
         cassandra/impl/Cluster.cpp

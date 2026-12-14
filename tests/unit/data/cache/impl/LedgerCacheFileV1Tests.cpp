@@ -1,5 +1,5 @@
 #include "data/cache/LedgerCache.hpp"
-#include "data/cache/impl/LedgerCacheFile.hpp"
+#include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "util/NameGenerator.hpp"
 #include "util/TmpFile.hpp"
 
@@ -22,7 +22,7 @@
 
 using namespace data::cache::impl;
 
-struct LedgerCacheFileTestBase : ::testing::Test {
+struct LedgerCacheFileV1TestBase : ::testing::Test {
     struct DataSizeParams {
         size_t mapEntries;
         size_t deletedEntries;
@@ -70,13 +70,13 @@ struct LedgerCacheFileTestBase : ::testing::Test {
         size_t hashOffset;
 
         static FileOffsets
-        calculate(LedgerCacheFile::DataView const& dataView)
+        calculate(LedgerCacheFileV1::DataView const& dataView)
         {
             FileOffsets offsets{};
             size_t currentOffset = 0;
 
             offsets.headerOffset = currentOffset;
-            currentOffset += sizeof(LedgerCacheFile::Header);
+            currentOffset += sizeof(LedgerCacheFileV1::Header);
 
             offsets.separator1Offset = currentOffset;
             currentOffset += 16;
@@ -122,7 +122,7 @@ struct LedgerCacheFileTestBase : ::testing::Test {
         }
     };
 
-    ~LedgerCacheFileTestBase() override
+    ~LedgerCacheFileV1TestBase() override
     {
         auto const pathWithNewPrefix = fmt::format("{}.new", tmpFile.path);
         if (std::filesystem::exists(pathWithNewPrefix))
@@ -135,10 +135,10 @@ struct LedgerCacheFileTestBase : ::testing::Test {
     TmpFile tmpFile = TmpFile::empty();
     static uint32_t constexpr kLatestSequence = 12345;
 
-    static LedgerCacheFile::Data
+    static LedgerCacheFileV1::Data
     createTestData(size_t mapSize, size_t deletedSize, size_t blobSize)
     {
-        LedgerCacheFile::Data data;
+        LedgerCacheFileV1::Data data;
         data.latestSeq = kLatestSequence;
 
         for (size_t i = 0; i < mapSize; ++i) {
@@ -168,10 +168,10 @@ struct LedgerCacheFileTestBase : ::testing::Test {
         return data;
     }
 
-    static LedgerCacheFile::DataView
-    toDataView(LedgerCacheFile::Data const& data)
+    static LedgerCacheFileV1::DataView
+    toDataView(LedgerCacheFileV1::Data const& data)
     {
-        return LedgerCacheFile::DataView{
+        return LedgerCacheFileV1::DataView{
             .latestSeq = data.latestSeq,
             .map = data.map,
             .deleted = data.deleted,
@@ -179,7 +179,7 @@ struct LedgerCacheFileTestBase : ::testing::Test {
     }
 
     void
-    corruptFile(CorruptionType type, LedgerCacheFile::DataView const& dataView) const
+    corruptFile(CorruptionType type, LedgerCacheFileV1::DataView const& dataView) const
     {
         std::fstream file(tmpFile.path, std::ios::in | std::ios::out | std::ios::binary);
         ASSERT_TRUE(file.is_open());
@@ -286,7 +286,7 @@ struct LedgerCacheFileTestBase : ::testing::Test {
     }
 
     static void
-    verifyDataEquals(LedgerCacheFile::Data const& expected, LedgerCacheFile::Data const& actual)
+    verifyDataEquals(LedgerCacheFileV1::Data const& expected, LedgerCacheFileV1::Data const& actual)
     {
         EXPECT_EQ(expected.latestSeq, actual.latestSeq);
         EXPECT_EQ(expected.map.size(), actual.map.size());
@@ -309,7 +309,7 @@ struct LedgerCacheFileTestBase : ::testing::Test {
 };
 
 std::vector<
-    LedgerCacheFileTestBase::DataSizeParams> const LedgerCacheFileTestBase::kDataSizeParams = {
+    LedgerCacheFileV1TestBase::DataSizeParams> const LedgerCacheFileV1TestBase::kDataSizeParams = {
     {.mapEntries = 0, .deletedEntries = 0, .blobSize = 0, .description = "empty"},
     {.mapEntries = 1, .deletedEntries = 0, .blobSize = 10, .description = "single_map_small_blob"},
     {
@@ -332,8 +332,8 @@ std::vector<
     },
 };
 
-std::vector<LedgerCacheFileTestBase::CorruptionParams> const
-    LedgerCacheFileTestBase::kCorruptionParams = {
+std::vector<LedgerCacheFileV1TestBase::CorruptionParams> const
+    LedgerCacheFileV1TestBase::kCorruptionParams = {
         {.type = CorruptionType::InvalidVersion, .description = "invalid_version"},
         {.type = CorruptionType::CorruptedSeparator1, .description = "corrupted_separator1"},
         {.type = CorruptionType::CorruptedSeparator2, .description = "corrupted_separator2"},
@@ -358,9 +358,9 @@ std::vector<LedgerCacheFileTestBase::CorruptionParams> const
         },
 };
 
-struct LedgerCacheFileTest
-    : LedgerCacheFileTestBase,
-      ::testing::WithParamInterface<LedgerCacheFileTestBase::DataSizeParams> {
+struct LedgerCacheFileV1Test
+    : LedgerCacheFileV1TestBase,
+      ::testing::WithParamInterface<LedgerCacheFileV1TestBase::DataSizeParams> {
     static std::string
     roundTripParamName(::testing::TestParamInfo<DataSizeParams> const& info)
     {
@@ -370,15 +370,15 @@ struct LedgerCacheFileTest
 
 INSTANTIATE_TEST_SUITE_P(
     AllDataSizes,
-    LedgerCacheFileTest,
-    ::testing::ValuesIn(LedgerCacheFileTestBase::kDataSizeParams),
-    LedgerCacheFileTest::roundTripParamName
+    LedgerCacheFileV1Test,
+    ::testing::ValuesIn(LedgerCacheFileV1TestBase::kDataSizeParams),
+    LedgerCacheFileV1Test::roundTripParamName
 );
 
-TEST_P(LedgerCacheFileTest, WriteAndReadData)
+TEST_P(LedgerCacheFileV1Test, WriteAndReadData)
 {
     auto const dataParams = GetParam();
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData =
         createTestData(dataParams.mapEntries, dataParams.deletedEntries, dataParams.blobSize);
@@ -396,9 +396,9 @@ TEST_P(LedgerCacheFileTest, WriteAndReadData)
     verifyDataEquals(testData, readResult.value());
 }
 
-struct LedgerCacheFileCorruptionTest
-    : LedgerCacheFileTestBase,
-      ::testing::WithParamInterface<LedgerCacheFileTestBase::CorruptionParams> {
+struct LedgerCacheFileV1CorruptionTest
+    : LedgerCacheFileV1TestBase,
+      ::testing::WithParamInterface<LedgerCacheFileV1TestBase::CorruptionParams> {
     static std::string
     corruptionParamName(::testing::TestParamInfo<CorruptionParams> const& info)
     {
@@ -408,15 +408,15 @@ struct LedgerCacheFileCorruptionTest
 
 INSTANTIATE_TEST_SUITE_P(
     AllCorruptions,
-    LedgerCacheFileCorruptionTest,
-    ::testing::ValuesIn(LedgerCacheFileTestBase::kCorruptionParams),
-    LedgerCacheFileCorruptionTest::corruptionParamName
+    LedgerCacheFileV1CorruptionTest,
+    ::testing::ValuesIn(LedgerCacheFileV1TestBase::kCorruptionParams),
+    LedgerCacheFileV1CorruptionTest::corruptionParamName
 );
 
-TEST_P(LedgerCacheFileCorruptionTest, HandleCorruption)
+TEST_P(LedgerCacheFileV1CorruptionTest, HandleCorruption)
 {
     auto const corruptionParams = GetParam();
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData = createTestData(3, 2, 100);
     auto const dataView = toDataView(testData);
@@ -491,11 +491,11 @@ TEST_P(LedgerCacheFileCorruptionTest, HandleCorruption)
     }
 }
 
-struct LedgerCacheFileEdgeCaseTest : LedgerCacheFileTestBase {};
+struct LedgerCacheFileV1EdgeCaseTest : LedgerCacheFileV1TestBase {};
 
-TEST_F(LedgerCacheFileEdgeCaseTest, NonExistingFile)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, NonExistingFile)
 {
-    LedgerCacheFile invalidPathFile("/invalid/path/file.cache");
+    LedgerCacheFileV1 invalidPathFile("/invalid/path/file.cache");
 
     auto const testData = createTestData(1, 1, 10);
     auto const dataView = toDataView(testData);
@@ -509,9 +509,9 @@ TEST_F(LedgerCacheFileEdgeCaseTest, NonExistingFile)
     EXPECT_THAT(readResult.error(), ::testing::HasSubstr("Couldn't open file"));
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, MaxSequenceNumber)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, MaxSequenceNumber)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto testData = createTestData(1, 1, 10);
     testData.latestSeq = std::numeric_limits<uint32_t>::max();
@@ -526,9 +526,9 @@ TEST_F(LedgerCacheFileEdgeCaseTest, MaxSequenceNumber)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, ZeroSizedBlobs)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, ZeroSizedBlobs)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData = createTestData(3, 2, 0);
     auto const dataView = toDataView(testData);
@@ -542,11 +542,11 @@ TEST_F(LedgerCacheFileEdgeCaseTest, ZeroSizedBlobs)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, SpecialKeyPatterns)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, SpecialKeyPatterns)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
-    LedgerCacheFile::Data testData;
+    LedgerCacheFileV1::Data testData;
     testData.latestSeq = 100;
 
     xrpl::uint256 zeroKey;
@@ -580,9 +580,9 @@ TEST_F(LedgerCacheFileEdgeCaseTest, SpecialKeyPatterns)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, LargeBlobs)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, LargeBlobs)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData = createTestData(1, 1, 1024 * 1024);
     auto const dataView = toDataView(testData);
@@ -596,11 +596,11 @@ TEST_F(LedgerCacheFileEdgeCaseTest, LargeBlobs)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, SequenceNumber)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, SequenceNumber)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
-    LedgerCacheFile::Data testData;
+    LedgerCacheFileV1::Data testData;
     testData.latestSeq = 0;
 
     xrpl::uint256 key1, key2, key3;
@@ -633,9 +633,9 @@ TEST_F(LedgerCacheFileEdgeCaseTest, SequenceNumber)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, OnlyMapEntries)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, OnlyMapEntries)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData = createTestData(5, 0, 100);
     auto const dataView = toDataView(testData);
@@ -649,9 +649,9 @@ TEST_F(LedgerCacheFileEdgeCaseTest, OnlyMapEntries)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, OnlyDeletedEntries)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, OnlyDeletedEntries)
 {
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
 
     auto const testData = createTestData(0, 5, 100);
     auto const dataView = toDataView(testData);
@@ -665,13 +665,13 @@ TEST_F(LedgerCacheFileEdgeCaseTest, OnlyDeletedEntries)
     verifyDataEquals(testData, readResult.value());
 }
 
-TEST_F(LedgerCacheFileEdgeCaseTest, WriteCreatesFileWithSuffixNew)
+TEST_F(LedgerCacheFileV1EdgeCaseTest, WriteCreatesFileWithSuffixNew)
 {
     // The test causes failure of rename operation by creating destination as directory
     std::filesystem::remove(tmpFile.path);
     std::filesystem::create_directory(tmpFile.path);
 
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
     auto const testData = createTestData(1, 1, 10);
     auto const dataView = toDataView(testData);
 
@@ -685,40 +685,40 @@ TEST_F(LedgerCacheFileEdgeCaseTest, WriteCreatesFileWithSuffixNew)
     EXPECT_TRUE(std::filesystem::is_regular_file(newFilePath));
 }
 
-struct LedgerCacheFileMinSequenceValidationParams {
+struct LedgerCacheFileV1MinSequenceValidationParams {
     uint32_t latestSeq;
     uint32_t minLatestSeq;
     bool shouldSucceed;
     std::string testName;
 };
 
-struct LedgerCacheFileMinSequenceValidationTest
-    : LedgerCacheFileTestBase,
-      ::testing::WithParamInterface<LedgerCacheFileMinSequenceValidationParams> {};
+struct LedgerCacheFileV1MinSequenceValidationTest
+    : LedgerCacheFileV1TestBase,
+      ::testing::WithParamInterface<LedgerCacheFileV1MinSequenceValidationParams> {};
 
 INSTANTIATE_TEST_SUITE_P(
-    LedgerCacheFileMinSequenceValidationTests,
-    LedgerCacheFileMinSequenceValidationTest,
+    LedgerCacheFileV1MinSequenceValidationTests,
+    LedgerCacheFileV1MinSequenceValidationTest,
     ::testing::Values(
-        LedgerCacheFileMinSequenceValidationParams{
+        LedgerCacheFileV1MinSequenceValidationParams{
             .latestSeq = 1000u,
             .minLatestSeq = 500u,
             .shouldSucceed = true,
             .testName = "accept_when_min_less_than_latest"
         },
-        LedgerCacheFileMinSequenceValidationParams{
+        LedgerCacheFileV1MinSequenceValidationParams{
             .latestSeq = 1000u,
             .minLatestSeq = 2000u,
             .shouldSucceed = false,
             .testName = "reject_when_min_greater_than_latest"
         },
-        LedgerCacheFileMinSequenceValidationParams{
+        LedgerCacheFileV1MinSequenceValidationParams{
             .latestSeq = 1000u,
             .minLatestSeq = 1000u,
             .shouldSucceed = true,
             .testName = "accept_when_min_equals_latest"
         },
-        LedgerCacheFileMinSequenceValidationParams{
+        LedgerCacheFileV1MinSequenceValidationParams{
             .latestSeq = 0u,
             .minLatestSeq = 0u,
             .shouldSucceed = true,
@@ -728,14 +728,14 @@ INSTANTIATE_TEST_SUITE_P(
     tests::util::kNameGenerator
 );
 
-TEST_P(LedgerCacheFileMinSequenceValidationTest, ValidateMinSequence)
+TEST_P(LedgerCacheFileV1MinSequenceValidationTest, ValidateMinSequence)
 {
     auto const params = GetParam();
     auto const latestSeq = params.latestSeq;
     auto const minLatestSeq = params.minLatestSeq;
     auto const shouldSucceed = params.shouldSucceed;
 
-    LedgerCacheFile cacheFile(tmpFile.path);
+    LedgerCacheFileV1 cacheFile(tmpFile.path);
     auto testData = createTestData(3, 2, 100);
     testData.latestSeq = latestSeq;
     auto const dataView = toDataView(testData);

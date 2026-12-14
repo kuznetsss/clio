@@ -15,7 +15,7 @@ target_sources(
         data/cache/LedgerCacheLoadingStateTests.cpp
         data/cache/LedgerCacheSaverTests.cpp
         data/cache/impl/InputFileTests.cpp
-        data/cache/impl/LedgerCacheFileTests.cpp
+        data/cache/impl/LedgerCacheFileV1Tests.cpp
         data/cache/impl/OutputFileTests.cpp
         data/cassandra/AsyncExecutorTests.cpp
         data/cassandra/ErrorTests.cpp

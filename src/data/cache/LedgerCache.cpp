@@ -1,7 +1,7 @@
 #include "data/cache/LedgerCache.hpp"
 
 #include "data/Types.hpp"
-#include "data/cache/impl/LedgerCacheFile.hpp"
+#include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "etl/Models.hpp"
 #include "util/Assert.hpp"
 
@@ -246,9 +246,9 @@ LedgerCache::saveToFile(std::string const& path) const
         return std::unexpected{"Ledger cache is not full"};
     }
 
-    impl::LedgerCacheFile file{path};
+    impl::LedgerCacheFileV1 file{path};
     std::shared_lock const lock{mtx_};
-    impl::LedgerCacheFile::DataView const data{
+    impl::LedgerCacheFileV1::DataView const data{
         .latestSeq = latestSeq_,
         .map = map_,
         .deleted = deleted_,
@@ -259,7 +259,7 @@ LedgerCache::saveToFile(std::string const& path) const
 std::expected<void, std::string>
 LedgerCache::loadFromFile(std::string const& path, uint32_t minLatestSequence)
 {
-    impl::LedgerCacheFile file{path};
+    impl::LedgerCacheFileV1 file{path};
     auto data = file.read(minLatestSequence);
     if (not data.has_value()) {
         return std::unexpected(std::move(data).error());

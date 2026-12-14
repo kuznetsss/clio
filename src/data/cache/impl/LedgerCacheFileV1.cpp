@@ -1,4 +1,4 @@
-#include "data/cache/impl/LedgerCacheFile.hpp"
+#include "data/cache/impl/LedgerCacheFileV1.hpp"
 
 #include "data/Types.hpp"
 #include "data/cache/LedgerCache.hpp"
@@ -59,12 +59,12 @@ verifySeparator(Separator const& s)
 
 }  // anonymous namespace
 
-LedgerCacheFile::LedgerCacheFile(std::string path) : path_(std::move(path))
+LedgerCacheFileV1::LedgerCacheFileV1(std::string path) : path_(std::move(path))
 {
 }
 
 std::expected<void, std::string>
-LedgerCacheFile::write(DataView dataView)
+LedgerCacheFileV1::write(DataView dataView)
 {
     auto const newFilePath = fmt::format("{}.new", path_);
     auto file = OutputFile{newFilePath};
@@ -114,8 +114,8 @@ LedgerCacheFile::write(DataView dataView)
     return {};
 }
 
-std::expected<LedgerCacheFile::Data, std::string>
-LedgerCacheFile::read(uint32_t minLatestSequence)
+std::expected<LedgerCacheFileV1::Data, std::string>
+LedgerCacheFileV1::read(uint32_t minLatestSequence)
 {
     try {
         auto file = InputFile{path_};
