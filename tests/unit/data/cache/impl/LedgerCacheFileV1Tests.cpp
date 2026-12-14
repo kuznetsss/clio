@@ -1,4 +1,4 @@
-#include "data/cache/LedgerCache.hpp"
+#include "data/cache/Types.hpp"
 #include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "util/NameGenerator.hpp"
 #include "util/TmpFile.hpp"
@@ -145,7 +145,7 @@ struct LedgerCacheFileV1TestBase : ::testing::Test {
             xrpl::uint256 key;
             std::memset(key.data(), static_cast<int>(i), xrpl::uint256::size());
 
-            data::cache::LedgerCache::CacheEntry entry;
+            data::cache::CacheEntry entry;
             entry.seq = static_cast<uint32_t>(1000 + i);
             entry.blob.resize(blobSize);
             std::memset(entry.blob.data(), static_cast<int>(i + 100), blobSize);
@@ -157,7 +157,7 @@ struct LedgerCacheFileV1TestBase : ::testing::Test {
             xrpl::uint256 key;
             std::memset(key.data(), static_cast<int>(i + 200), xrpl::uint256::size());
 
-            data::cache::LedgerCache::CacheEntry entry;
+            data::cache::CacheEntry entry;
             entry.seq = static_cast<uint32_t>(2000 + i);
             entry.blob.resize(blobSize);
             std::memset(entry.blob.data(), static_cast<int>(i + 250), blobSize);
@@ -551,23 +551,17 @@ TEST_F(LedgerCacheFileV1EdgeCaseTest, SpecialKeyPatterns)
 
     xrpl::uint256 zeroKey;
     std::memset(zeroKey.data(), 0, xrpl::uint256::size());
-    testData.map.emplace(
-        zeroKey, data::cache::LedgerCache::CacheEntry{.seq = 1, .blob = {1, 2, 3}}
-    );
+    testData.map.emplace(zeroKey, data::cache::CacheEntry{.seq = 1, .blob = {1, 2, 3}});
 
     xrpl::uint256 onesKey;
     std::memset(onesKey.data(), 0xFF, xrpl::uint256::size());
-    testData.map.emplace(
-        onesKey, data::cache::LedgerCache::CacheEntry{.seq = 2, .blob = {4, 5, 6}}
-    );
+    testData.map.emplace(onesKey, data::cache::CacheEntry{.seq = 2, .blob = {4, 5, 6}});
 
     xrpl::uint256 altKey;
     for (size_t i = 0; i < xrpl::uint256::size(); ++i) {
         altKey.data()[i] = static_cast<unsigned char>(((i % 2) != 0u) ? 0xAA : 0x55);
     }
-    testData.deleted.emplace(
-        altKey, data::cache::LedgerCache::CacheEntry{.seq = 3, .blob = {7, 8, 9}}
-    );
+    testData.deleted.emplace(altKey, data::cache::CacheEntry{.seq = 3, .blob = {7, 8, 9}});
 
     auto const dataView = toDataView(testData);
 
@@ -608,18 +602,12 @@ TEST_F(LedgerCacheFileV1EdgeCaseTest, SequenceNumber)
     std::memset(key2.data(), 2, xrpl::uint256::size());
     std::memset(key3.data(), 3, xrpl::uint256::size());
 
-    testData.map.emplace(key1, data::cache::LedgerCache::CacheEntry{.seq = 0, .blob = {1}});
+    testData.map.emplace(key1, data::cache::CacheEntry{.seq = 0, .blob = {1}});
     testData.map.emplace(
-        key2,
-        data::cache::LedgerCache::CacheEntry{
-            .seq = std::numeric_limits<uint32_t>::max(), .blob = {2}
-        }
+        key2, data::cache::CacheEntry{.seq = std::numeric_limits<uint32_t>::max(), .blob = {2}}
     );
     testData.deleted.emplace(
-        key3,
-        data::cache::LedgerCache::CacheEntry{
-            .seq = std::numeric_limits<uint32_t>::max() / 2, .blob = {3}
-        }
+        key3, data::cache::CacheEntry{.seq = std::numeric_limits<uint32_t>::max() / 2, .blob = {3}}
     );
 
     auto const dataView = toDataView(testData);

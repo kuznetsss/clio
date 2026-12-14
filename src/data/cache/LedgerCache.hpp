@@ -2,6 +2,7 @@
 
 #include "data/Types.hpp"
 #include "data/cache/LedgerCacheInterface.hpp"
+#include "data/cache/Types.hpp"
 #include "etl/Models.hpp"
 #include "util/prometheus/Bool.hpp"
 #include "util/prometheus/Counter.hpp"
@@ -15,7 +16,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <optional>
 #include <shared_mutex>
 #include <string>
@@ -28,21 +28,6 @@ namespace data::cache {
  * @brief Cache for an entire ledger.
  */
 class LedgerCache : public LedgerCacheInterface {
-public:
-    /**
-     * @brief An entry of the cache
-     */
-    struct CacheEntry {
-        uint32_t seq = 0;  ///< Ledger sequence at which the object was last updated
-        Blob blob;         ///< Serialized ledger object data
-    };
-
-    /**
-     * @brief Map from ledger object key to its cache entry
-     */
-    using CacheMap = std::map<xrpl::uint256, CacheEntry>;
-
-private:
     // counters for fetchLedgerObject(s) hit rate
     std::reference_wrapper<util::prometheus::CounterInt> objectReqCounter_{
         PrometheusService::counterInt(

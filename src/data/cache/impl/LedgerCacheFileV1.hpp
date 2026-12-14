@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/cache/LedgerCache.hpp"
+#include "data/cache/Types.hpp"
 #include "data/cache/impl/InputFile.hpp"
 #include "data/cache/impl/OutputFile.hpp"
 
@@ -39,8 +39,8 @@ public:
         T deleted;
     };
 
-    using DataView = DataBase<LedgerCache::CacheMap const&>;
-    using Data = DataBase<LedgerCache::CacheMap>;
+    using DataView = DataBase<CacheMap const&>;
+    using Data = DataBase<CacheMap>;
 
     LedgerCacheFileV1(std::string path);
 

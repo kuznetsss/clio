@@ -9,8 +9,12 @@ target_sources(
         cache/LedgerCache.cpp
         cache/LedgerCacheLoadingState.cpp
         cache/LedgerCacheSaver.cpp
+        cache/impl/ByteReader.cpp
+        cache/impl/ByteWriter.cpp
+        cache/impl/FileWriter.cpp
         cache/impl/InputFile.cpp
         cache/impl/LedgerCacheFileV1.cpp
+        cache/impl/MappedFile.cpp
         cache/impl/OutputFile.cpp
         cassandra/impl/Future.cpp
         cassandra/impl/Cluster.cpp

@@ -1,7 +1,7 @@
 #include "data/cache/impl/LedgerCacheFileV1.hpp"
 
 #include "data/Types.hpp"
-#include "data/cache/LedgerCache.hpp"
+#include "data/cache/Types.hpp"
 
 #include <fmt/format.h>
 #include <xrpl/basics/base_uint.h>
@@ -23,7 +23,7 @@ static constexpr Separator kSeparator = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 
 namespace {
 
-std::expected<std::pair<xrpl::uint256, LedgerCache::CacheEntry>, std::string>
+std::expected<std::pair<xrpl::uint256, CacheEntry>, std::string>
 readCacheEntry(InputFile& file, size_t i)
 {
     xrpl::uint256 key;
@@ -45,7 +45,7 @@ readCacheEntry(InputFile& file, size_t i)
     if (not file.readRaw(reinterpret_cast<char*>(blob.data()), blobSize)) {
         return std::unexpected(fmt::format("Failed to read blob data at index {}", i));
     }
-    return std::make_pair(key, LedgerCache::CacheEntry{.seq = seq, .blob = std::move(blob)});
+    return std::make_pair(key, CacheEntry{.seq = seq, .blob = std::move(blob)});
 }
 
 std::expected<void, std::string>
