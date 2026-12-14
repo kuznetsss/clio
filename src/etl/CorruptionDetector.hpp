@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/SystemState.hpp"
 #include "util/log/Logger.hpp"
 
@@ -13,7 +13,7 @@ namespace etl {
  */
 class CorruptionDetector {
     std::reference_wrapper<SystemState> state_;
-    std::reference_wrapper<data::LedgerCacheInterface> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface> cache_;
 
     util::Logger log_{"ETL"};
 
@@ -24,7 +24,7 @@ public:
      * @param state The system state
      * @param cache The cache to disable on corruption
      */
-    CorruptionDetector(SystemState& state, data::LedgerCacheInterface& cache)
+    CorruptionDetector(SystemState& state, data::cache::LedgerCacheInterface& cache)
         : state_{std::ref(state)}, cache_{std::ref(cache)}
     {
     }

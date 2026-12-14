@@ -1,4 +1,4 @@
-#include "data/LedgerCache.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "etl/Models.hpp"
 #include "util/MockPrometheus.hpp"
 #include "util/TmpFile.hpp"
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-using namespace data;
+using namespace data::cache;
 
 struct LedgerCacheTest : util::prometheus::WithPrometheus {
     LedgerCache cache;

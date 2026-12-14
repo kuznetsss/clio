@@ -1,4 +1,4 @@
-#include "data/LedgerCacheSaver.hpp"
+#include "data/cache/LedgerCacheSaver.hpp"
 #include "util/MockAssert.hpp"
 #include "util/MockLedgerCache.hpp"
 #include "util/config/ConfigDefinition.hpp"
@@ -20,7 +20,7 @@
 #include <string>
 #include <thread>
 
-using namespace data;
+using namespace data::cache;
 using namespace util::config;
 
 struct LedgerCacheSaverTest : virtual testing::Test {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "migration/MigrationManagerInterface.hpp"
 #include "util/config/ConfigDefinition.hpp"
 
@@ -22,7 +22,7 @@ namespace migration::impl {
 std::expected<std::shared_ptr<MigrationManagerInterface>, std::string>
 makeMigrationManager(
     util::config::ClioConfigDefinition const& config,
-    data::LedgerCacheInterface& cache
+    data::cache::LedgerCacheInterface& cache
 );
 
 }  // namespace migration::impl

@@ -1,4 +1,4 @@
-#include "data/impl/InputFile.hpp"
+#include "data/cache/impl/InputFile.hpp"
 
 #include <xrpl/basics/base_uint.h>
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 InputFile::InputFile(std::string const& path) : file_(path, std::ios::binary | std::ios::in)
 {
@@ -36,4 +36,4 @@ InputFile::hash() const
     return std::move(sum).finalize();
 }
 
-}  // namespace data::impl
+}  // namespace data::cache::impl

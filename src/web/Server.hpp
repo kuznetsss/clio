@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "util/Taggable.hpp"
 #include "util/log/Logger.hpp"
 #include "web/AdminVerificationStrategy.hpp"
@@ -71,7 +71,7 @@ class Detector
     std::reference_wrapper<util::TagDecoratorFactory const> tagFactory_;
     std::reference_wrapper<dosguard::DOSGuardInterface> const dosGuard_;
     std::shared_ptr<HandlerType> const handler_;
-    std::reference_wrapper<data::LedgerCacheInterface const> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
     boost::beast::flat_buffer buffer_;
     std::shared_ptr<AdminVerificationStrategy> const adminVerification_;
     std::uint32_t maxWsSendingQueueSize_;
@@ -97,7 +97,7 @@ public:
         std::reference_wrapper<util::TagDecoratorFactory const> tagFactory,
         std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard,
         std::shared_ptr<HandlerType> handler,
-        std::reference_wrapper<data::LedgerCacheInterface const> cache,
+        std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
         std::shared_ptr<AdminVerificationStrategy> adminVerification,
         std::uint32_t maxWsSendingQueueSize,
         std::shared_ptr<ProxyIpResolver> proxyIpResolver
@@ -225,7 +225,7 @@ class Server
     util::TagDecoratorFactory tagFactory_;
     std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard_;
     std::shared_ptr<HandlerType> handler_;
-    std::reference_wrapper<data::LedgerCacheInterface const> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
     tcp::acceptor acceptor_;
     std::shared_ptr<AdminVerificationStrategy> adminVerification_;
     std::uint32_t maxWsSendingQueueSize_;
@@ -254,7 +254,7 @@ public:
         util::TagDecoratorFactory tagFactory,
         dosguard::DOSGuardInterface& dosGuard,
         std::shared_ptr<HandlerType> handler,
-        std::reference_wrapper<data::LedgerCacheInterface const> cache,
+        std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
         std::shared_ptr<AdminVerificationStrategy> adminVerification,
         std::uint32_t maxWsSendingQueueSize,
         ProxyIpResolver proxyIpResolver
@@ -391,7 +391,7 @@ makeHttpServer(
     boost::asio::io_context& ioc,
     dosguard::DOSGuardInterface& dosGuard,
     std::shared_ptr<HandlerType> const& handler,
-    std::reference_wrapper<data::LedgerCacheInterface const> cache
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache
 )
 {
     static util::Logger const log{"WebServer"};  // NOLINT(readability-identifier-naming)

@@ -2,9 +2,9 @@
 
 #include "data/BackendInterface.hpp"
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCacheInterface.hpp"
 #include "data/LedgerHeaderCache.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "data/cassandra/Concepts.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "data/cassandra/Types.hpp"
@@ -97,7 +97,7 @@ public:
      */
     CassandraBackendFamily(
         SettingsProviderType settingsProvider,
-        data::LedgerCacheInterface& cache,
+        data::cache::LedgerCacheInterface& cache,
         bool readOnly
     )
         : BackendInterface(cache)

@@ -1,5 +1,5 @@
 #include "data/BackendFactory.hpp"
-#include "data/LedgerCache.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "util/AsioContextTestFixture.hpp"
 #include "util/MockPrometheus.hpp"
@@ -108,7 +108,7 @@ public:
 TEST_F(BackendCassandraFactoryTest, NoSuchBackend)
 {
     useConfig(R"JSON( {"database": {"type": "unknown"}} )JSON");
-    auto cache = data::LedgerCache{};
+    auto cache = data::cache::LedgerCache{};
     EXPECT_THROW(data::makeBackend(cfg_, cache), std::runtime_error);
 }
 
@@ -123,14 +123,14 @@ TEST_F(BackendCassandraFactoryTest, CreateCassandraBackendDBDisconnect)
         }}
     )JSON");
 
-    auto cache = data::LedgerCache{};
+    auto cache = data::cache::LedgerCache{};
     EXPECT_THROW(data::makeBackend(cfg_, cache), std::runtime_error);
 }
 
 TEST_F(BackendCassandraFactoryTestWithDB, CreateCassandraBackend)
 {
     {
-        auto cache = data::LedgerCache{};
+        auto cache = data::cache::LedgerCache{};
         auto const backend = data::makeBackend(cfg_, cache);
         EXPECT_TRUE(backend);
 
@@ -153,7 +153,7 @@ TEST_F(BackendCassandraFactoryTestWithDB, CreateCassandraBackend)
     }
 
     {
-        auto cache = data::LedgerCache{};
+        auto cache = data::cache::LedgerCache{};
         auto const backend = data::makeBackend(cfg_, cache);
         EXPECT_TRUE(backend);
 
@@ -169,7 +169,7 @@ TEST_F(BackendCassandraFactoryTestWithDB, CreateCassandraBackend)
 TEST_F(BackendCassandraFactoryTestWithDB, CreateCassandraBackendReadOnlyWithEmptyDB)
 {
     useConfig(R"JSON( {"read_only": true} )JSON");
-    auto cache = data::LedgerCache{};
+    auto cache = data::cache::LedgerCache{};
     EXPECT_THROW(data::makeBackend(cfg_, cache), std::runtime_error);
 }
 
@@ -180,7 +180,7 @@ TEST_F(BackendCassandraFactoryTestWithDB, CreateCassandraBackendReadOnlyWithDBRe
         ConfigFileJson{boost::json::parse(R"JSON( {"read_only": true} )JSON").as_object()}
     ));
 
-    auto cache = data::LedgerCache{};
+    auto cache = data::cache::LedgerCache{};
     EXPECT_TRUE(data::makeBackend(cfg_, cache));
     EXPECT_TRUE(data::makeBackend(cfgReadOnly, cache));
 }

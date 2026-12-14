@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "util/Taggable.hpp"
 #include "web/AdminVerificationStrategy.hpp"
 #include "web/ProxyIpResolver.hpp"
@@ -71,7 +71,7 @@ public:
         std::reference_wrapper<util::TagDecoratorFactory const> tagFactory,
         std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard,
         std::shared_ptr<HandlerType> const& handler,
-        std::reference_wrapper<data::LedgerCacheInterface const> cache,
+        std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
         boost::beast::flat_buffer buffer,
         std::uint32_t maxWsSendingQueueSize
     )

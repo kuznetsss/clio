@@ -1,5 +1,5 @@
-#include "data/LedgerCache.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCache.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "util/MockPrometheus.hpp"
 
 #include <gtest/gtest.h>
@@ -8,7 +8,7 @@
 #include <semaphore>
 #include <thread>
 
-using namespace data;
+using namespace data::cache;
 
 struct LedgerCacheLoadingStateTest : util::prometheus::WithPrometheus {
     LedgerCache cache;

@@ -1,4 +1,4 @@
-#include "data/impl/OutputFile.hpp"
+#include "data/cache/impl/OutputFile.hpp"
 
 #include <xrpl/basics/base_uint.h>
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 OutputFile::OutputFile(std::string const& path) : file_(path, std::ios::binary | std::ios::out)
 {
@@ -51,4 +51,4 @@ OutputFile::close()
     return {};
 }
 
-}  // namespace data::impl
+}  // namespace data::cache::impl

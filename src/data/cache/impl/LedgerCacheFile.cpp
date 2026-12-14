@@ -1,7 +1,7 @@
-#include "data/impl/LedgerCacheFile.hpp"
+#include "data/cache/impl/LedgerCacheFile.hpp"
 
-#include "data/LedgerCache.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCache.hpp"
 
 #include <fmt/format.h>
 #include <xrpl/basics/base_uint.h>
@@ -15,7 +15,7 @@
 #include <string>
 #include <utility>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 using Hash = xrpl::uint256;
 using Separator = std::array<char, 16>;
@@ -204,4 +204,4 @@ LedgerCacheFile::read(uint32_t minLatestSequence)
     }
 }
 
-}  // namespace data::impl
+}  // namespace data::cache::impl

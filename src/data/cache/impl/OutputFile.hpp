@@ -10,7 +10,7 @@
 #include <fstream>
 #include <string>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 class OutputFile {
     std::ofstream file_;
@@ -50,4 +50,4 @@ private:
     writeToFile(char const* data, size_t size);
 };
 
-}  // namespace data::impl
+}  // namespace data::cache::impl

@@ -1,4 +1,4 @@
-#include "data/impl/OutputFile.hpp"
+#include "data/cache/impl/OutputFile.hpp"
 #include "util/Shasum.hpp"
 #include "util/TmpFile.hpp"
 
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-using namespace data::impl;
+using namespace data::cache::impl;
 
 struct OutputFileTest : ::testing::Test {
     TmpFile tmpFile = TmpFile::empty();

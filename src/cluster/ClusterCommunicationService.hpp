@@ -6,7 +6,7 @@
 #include "cluster/Metrics.hpp"
 #include "cluster/WriterDecider.hpp"
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/SystemState.hpp"
 #include "etl/WriterState.hpp"
 #include "util/config/ConfigDefinition.hpp"
@@ -58,7 +58,7 @@ public:
     ClusterCommunicationService(
         std::shared_ptr<data::BackendInterface> backend,
         std::unique_ptr<etl::WriterStateInterface> writerState,
-        std::unique_ptr<data::LedgerCacheLoadingStateInterface> cacheLoadingState,
+        std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
         std::chrono::steady_clock::duration readInterval = kDefaultReadInterval,
         std::chrono::steady_clock::duration writeInterval = kDefaultWriteInterval
     );
@@ -95,7 +95,7 @@ public:
      */
     struct MakeResult {
         std::unique_ptr<ClusterCommunicationService> service;  ///< The constructed service
-        std::unique_ptr<data::LedgerCacheLoadingStateInterface const>
+        std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const>
             cacheLoadingState;  ///< Clone of cache loading state for use by the cache loader
     };
 

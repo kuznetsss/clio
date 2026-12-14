@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "rpc/Errors.hpp"
 #include "rpc/WorkQueue.hpp"
 #include "util/log/Logger.hpp"
@@ -157,7 +157,7 @@ public:
  * @brief A function object that handles the cache state check endpoint.
  */
 class CacheStateHandler {
-    std::reference_wrapper<data::LedgerCacheInterface const> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
 
 public:
     /**
@@ -165,7 +165,7 @@ public:
      *
      * @param cache The ledger cache to use.
      */
-    CacheStateHandler(data::LedgerCacheInterface const& cache) : cache_{cache}
+    CacheStateHandler(data::cache::LedgerCacheInterface const& cache) : cache_{cache}
     {
     }
 

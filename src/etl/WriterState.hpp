@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/SystemState.hpp"
 #include "util/prometheus/Bool.hpp"
 #include "util/prometheus/Label.hpp"
@@ -145,7 +145,7 @@ public:
 class WriterState : public WriterStateInterface {
 private:
     std::shared_ptr<SystemState> systemState_;  ///< @brief Shared system state for ETL coordination
-    std::reference_wrapper<data::LedgerCacheInterface const> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
 
     /**
      * @brief Prometheus metric tracking whether this node is in fallback recovery mode.
@@ -168,7 +168,7 @@ public:
      * @param state Shared pointer to the system state for coordination
      * @param cache The ledger cache used to report cache fullness
      */
-    WriterState(std::shared_ptr<SystemState> state, data::LedgerCacheInterface const& cache);
+    WriterState(std::shared_ptr<SystemState> state, data::cache::LedgerCacheInterface const& cache);
 
     /**
      * @brief Check if the ETL process is in strict read-only mode.

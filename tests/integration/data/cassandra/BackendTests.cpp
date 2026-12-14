@@ -1,9 +1,9 @@
 #include "data/BackendInterface.hpp"
 #include "data/CassandraBackend.hpp"
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCache.hpp"
 #include "data/LedgerHeaderCache.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
 #include "data/cassandra/Types.hpp"
@@ -140,7 +140,7 @@ protected:
     SettingsProvider settingsProvider_{obj_};
 
     // recreated for each test
-    data::LedgerCache cache_;
+    data::cache::LedgerCache cache_;
 
     // Fixed seed keeps the generated test data reproducible between runs
     std::default_random_engine randomEngine_{0};  // NOLINT(bugprone-random-generator-seed)

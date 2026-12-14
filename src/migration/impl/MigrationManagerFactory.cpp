@@ -1,6 +1,6 @@
 #include "migration/impl/MigrationManagerFactory.hpp"
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
 #include "migration/MigrationManagerInterface.hpp"
 #include "migration/cassandra/CassandraMigrationBackend.hpp"
@@ -19,7 +19,7 @@ namespace migration::impl {
 std::expected<std::shared_ptr<MigrationManagerInterface>, std::string>
 makeMigrationManager(
     util::config::ClioConfigDefinition const& config,
-    data::LedgerCacheInterface& cache
+    data::cache::LedgerCacheInterface& cache
 )
 {
     static util::Logger const log{"Migration"};  // NOLINT(readability-identifier-naming)

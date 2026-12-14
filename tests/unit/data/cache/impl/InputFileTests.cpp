@@ -1,4 +1,4 @@
-#include "data/impl/InputFile.hpp"
+#include "data/cache/impl/InputFile.hpp"
 #include "util/Shasum.hpp"
 #include "util/TmpFile.hpp"
 
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-using namespace data::impl;
+using namespace data::cache::impl;
 
 struct InputFileTest : ::testing::Test {};
 

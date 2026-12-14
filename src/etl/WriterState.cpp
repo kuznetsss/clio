@@ -1,6 +1,6 @@
 #include "etl/WriterState.hpp"
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/SystemState.hpp"
 
 #include <memory>
@@ -10,7 +10,7 @@ namespace etl {
 
 WriterState::WriterState(
     std::shared_ptr<SystemState> state,
-    data::LedgerCacheInterface const& cache
+    data::cache::LedgerCacheInterface const& cache
 )
     : systemState_(std::move(state)), cache_(cache)
 {

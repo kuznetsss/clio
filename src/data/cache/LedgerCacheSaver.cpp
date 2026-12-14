@@ -1,6 +1,6 @@
-#include "data/LedgerCacheSaver.hpp"
+#include "data/cache/LedgerCacheSaver.hpp"
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "util/Assert.hpp"
 #include "util/Profiler.hpp"
 #include "util/log/Logger.hpp"
@@ -8,7 +8,7 @@
 #include <string>
 #include <thread>
 
-namespace data {
+namespace data::cache {
 
 LedgerCacheSaver::LedgerCacheSaver(
     util::config::ClioConfigDefinition const& config,
@@ -59,4 +59,4 @@ LedgerCacheSaver::waitToFinish()
     savingThread_.reset();
 }
 
-}  // namespace data
+}  // namespace data::cache

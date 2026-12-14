@@ -1,8 +1,8 @@
 #pragma once
 
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/Models.hpp"
 #include "util/log/Logger.hpp"
 
@@ -20,12 +20,15 @@ namespace etl::impl {
 
 class SuccessorExt {
     std::shared_ptr<BackendInterface> backend_;
-    std::reference_wrapper<data::LedgerCacheInterface> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface> cache_;
 
     util::Logger log_{"ETL"};
 
 public:
-    SuccessorExt(std::shared_ptr<BackendInterface> backend, data::LedgerCacheInterface& cache);
+    SuccessorExt(
+        std::shared_ptr<BackendInterface> backend,
+        data::cache::LedgerCacheInterface& cache
+    );
 
     void
     onInitialData(model::LedgerData const& data) const;

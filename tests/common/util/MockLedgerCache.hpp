@@ -1,7 +1,7 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/Models.hpp"
 
 #include <gmock/gmock.h>
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-struct MockLedgerCache : data::LedgerCacheInterface {
+struct MockLedgerCache : data::cache::LedgerCacheInterface {
     MOCK_METHOD(
         void,
         updateImpl,

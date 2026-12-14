@@ -1,6 +1,6 @@
 #include "cluster/ClioNode.hpp"
 
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
 #include "util/TimeUtils.hpp"
 
@@ -35,7 +35,7 @@ ClioNode
 ClioNode::from(
     ClioNode::Uuid uuid,
     etl::WriterStateInterface const& writerState,
-    data::LedgerCacheLoadingStateInterface const& cacheLoadingState
+    data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
 )
 {
     auto const dbRole = [&writerState] {

@@ -2,7 +2,7 @@
 
 #include "cluster/ClioNode.hpp"
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
 
 #include <boost/asio/spawn.hpp>
@@ -27,7 +27,7 @@ Backend::Backend(
     boost::asio::thread_pool& ctx,
     std::shared_ptr<data::BackendInterface> backend,
     std::unique_ptr<etl::WriterStateInterface const> writerState,
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface const> cacheLoadingState,
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval
 )

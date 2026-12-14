@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCache.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "migration/MigrationManagerInterface.hpp"
 #include "util/config/ConfigDefinition.hpp"
 
@@ -58,7 +58,7 @@ class MigratorApplication {
     std::string option_;
     std::shared_ptr<migration::MigrationManagerInterface> migrationManager_;
     MigrateSubCmd cmd_;
-    data::LedgerCache cache_;
+    data::cache::LedgerCache cache_;
 
 public:
     /**

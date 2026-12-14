@@ -10,7 +10,7 @@
 #include <iosfwd>
 #include <string>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 class InputFile {
     std::ifstream file_;
@@ -35,4 +35,4 @@ public:
     xrpl::uint256
     hash() const;
 };
-}  // namespace data::impl
+}  // namespace data::cache::impl

@@ -2,7 +2,7 @@
 
 #include "cluster/Concepts.hpp"
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheSaver.hpp"
+#include "data/cache/LedgerCacheSaver.hpp"
 #include "etl/ETLServiceInterface.hpp"
 #include "etl/LoadBalancerInterface.hpp"
 #include "feed/SubscriptionManagerInterface.hpp"
@@ -74,7 +74,7 @@ public:
      */
     template <
         web::SomeServer ServerType,
-        data::SomeLedgerCacheSaver LedgerCacheSaverType,
+        data::cache::SomeLedgerCacheSaver LedgerCacheSaverType,
         cluster::SomeClusterCommunicationService ClusterCommunicationServiceType>
     static std::function<void(boost::asio::yield_context)>
     makeOnStopCallback(

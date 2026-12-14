@@ -1,7 +1,7 @@
 #include "cluster/ClusterCommunicationService.hpp"
 
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/SystemState.hpp"
 #include "etl/WriterState.hpp"
 #include "util/config/ConfigDefinition.hpp"
@@ -15,7 +15,7 @@ namespace cluster {
 ClusterCommunicationService::ClusterCommunicationService(
     std::shared_ptr<data::BackendInterface> backend,
     std::unique_ptr<etl::WriterStateInterface> writerState,
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface> cacheLoadingState,
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval
 )
@@ -66,7 +66,7 @@ ClusterCommunicationService::make(
 )
 {
     auto const& cache = backend->cache();
-    auto cacheLoadingState = std::make_unique<data::LedgerCacheLoadingState>(cache);
+    auto cacheLoadingState = std::make_unique<data::cache::LedgerCacheLoadingState>(cache);
     if (not config.get<bool>("cache.limit_load_in_cluster")) {
         cacheLoadingState->allowLoading();
     }

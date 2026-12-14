@@ -1,8 +1,8 @@
 #pragma once
 
-#include "data/LedgerCache.hpp"
-#include "data/impl/InputFile.hpp"
-#include "data/impl/OutputFile.hpp"
+#include "data/cache/LedgerCache.hpp"
+#include "data/cache/impl/InputFile.hpp"
+#include "data/cache/impl/OutputFile.hpp"
 
 #include <fmt/format.h>
 #include <xrpl/basics/base_uint.h>
@@ -12,7 +12,7 @@
 #include <cstring>
 #include <string>
 
-namespace data::impl {
+namespace data::cache::impl {
 
 class LedgerCacheFile {
 public:
@@ -48,4 +48,4 @@ public:
     read(uint32_t minLatestSequence);
 };
 
-}  // namespace data::impl
+}  // namespace data::cache::impl

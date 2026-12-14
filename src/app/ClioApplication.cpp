@@ -5,8 +5,8 @@
 #include "cluster/ClusterCommunicationService.hpp"
 #include "data/AmendmentCenter.hpp"
 #include "data/BackendFactory.hpp"
-#include "data/LedgerCache.hpp"
-#include "data/LedgerCacheSaver.hpp"
+#include "data/cache/LedgerCache.hpp"
+#include "data/cache/LedgerCacheSaver.hpp"
 #include "etl/ETLService.hpp"
 #include "etl/LoadBalancer.hpp"
 #include "etl/NetworkValidatedLedgers.hpp"
@@ -110,8 +110,8 @@ ClioApplication::run(bool const useNgWebServer)
     auto dosGuard = web::dosguard::DOSGuard{config_, *whitelistHandler, dosguardWeights};
     auto const sweepHandler = web::dosguard::IntervalSweepHandler{config_, ioc, dosGuard};
 
-    auto cache = data::LedgerCache{};
-    auto cacheSaver = data::LedgerCacheSaver{config_, cache};
+    auto cache = data::cache::LedgerCache{};
+    auto cacheSaver = data::cache::LedgerCacheSaver{config_, cache};
 
     // Interface to the database
     auto const backend = data::makeBackend(config_, cache);

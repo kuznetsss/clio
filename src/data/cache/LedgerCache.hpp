@@ -1,7 +1,7 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/Models.hpp"
 #include "util/prometheus/Bool.hpp"
 #include "util/prometheus/Counter.hpp"
@@ -22,7 +22,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace data {
+namespace data::cache {
 
 /**
  * @brief Cache for an entire ledger.
@@ -270,4 +270,4 @@ public:
     isCurrentlyLoading() const override;
 };
 
-}  // namespace data
+}  // namespace data::cache

@@ -11,18 +11,18 @@ target_sources(
         data/AmendmentCenterTests.cpp
         data/BackendCountersTests.cpp
         data/BackendInterfaceTests.cpp
-        data/LedgerCacheTests.cpp
-        data/LedgerCacheLoadingStateTests.cpp
-        data/LedgerCacheSaverTests.cpp
+        data/cache/LedgerCacheTests.cpp
+        data/cache/LedgerCacheLoadingStateTests.cpp
+        data/cache/LedgerCacheSaverTests.cpp
+        data/cache/impl/InputFileTests.cpp
+        data/cache/impl/LedgerCacheFileTests.cpp
+        data/cache/impl/OutputFileTests.cpp
         data/cassandra/AsyncExecutorTests.cpp
         data/cassandra/ErrorTests.cpp
         data/cassandra/ExecutionStrategyTests.cpp
         data/cassandra/LedgerHeaderCacheTests.cpp
         data/cassandra/RetryPolicyTests.cpp
         data/cassandra/SettingsProviderTests.cpp
-        data/impl/InputFileTests.cpp
-        data/impl/LedgerCacheFileTests.cpp
-        data/impl/OutputFileTests.cpp
         # Cluster
         cluster/BackendTests.cpp
         cluster/CacheLoaderDeciderTests.cpp

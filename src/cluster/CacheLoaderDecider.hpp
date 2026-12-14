@@ -2,7 +2,7 @@
 
 #include "cluster/Backend.hpp"
 #include "cluster/ClioNode.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 
 #include <boost/asio/thread_pool.hpp>
 
@@ -31,7 +31,7 @@ class CacheLoaderDecider {
     /**
      * @brief Interface for controlling cache loading permission of this node
      */
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface> cacheLoadingState_;
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState_;
 
 public:
     /**
@@ -42,7 +42,7 @@ public:
      */
     CacheLoaderDecider(
         boost::asio::thread_pool& ctx,
-        std::unique_ptr<data::LedgerCacheLoadingStateInterface> cacheLoadingState
+        std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState
     );
 
     /**

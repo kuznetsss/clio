@@ -1,12 +1,12 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 
 #include <atomic>
 #include <functional>
 #include <memory>
 
-namespace data {
+namespace data::cache {
 
 /**
  * @brief Interface for coordinating cache loading permissions across a cluster.
@@ -104,4 +104,4 @@ public:
     clone() const override;
 };
 
-}  // namespace data
+}  // namespace data::cache

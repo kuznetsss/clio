@@ -1,18 +1,18 @@
 #pragma once
 
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 
 #include <gmock/gmock.h>
 
 #include <memory>
 
-struct MockLedgerCacheLoadingStateBase : data::LedgerCacheLoadingStateInterface {
+struct MockLedgerCacheLoadingStateBase : data::cache::LedgerCacheLoadingStateInterface {
     MOCK_METHOD(void, allowLoading, (), (override));
     MOCK_METHOD(bool, isLoadingAllowed, (), (const, override));
     MOCK_METHOD(void, waitForLoadingAllowed, (), (const, override));
     MOCK_METHOD(bool, isCurrentlyLoading, (), (const, override));
     MOCK_METHOD(
-        std::unique_ptr<data::LedgerCacheLoadingStateInterface>,
+        std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface>,
         clone,
         (),
         (const, override)

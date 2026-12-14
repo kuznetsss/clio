@@ -1,9 +1,9 @@
 #pragma once
 
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheInterface.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/CacheLoaderInterface.hpp"
 #include "etl/CacheLoaderSettings.hpp"
 #include "etl/impl/CacheLoader.hpp"
@@ -33,14 +33,14 @@ namespace etl {
  */
 template <typename ExecutionContextType = util::async::CoroExecutionContext>
 class CacheLoader : public CacheLoaderInterface {
-    using CacheLoaderType = impl::CacheLoaderImpl<data::LedgerCacheInterface>;
+    using CacheLoaderType = impl::CacheLoaderImpl<data::cache::LedgerCacheInterface>;
 
     util::Logger log_{"ETL"};
     std::shared_ptr<BackendInterface> backend_;
-    std::reference_wrapper<data::LedgerCacheInterface> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface> cache_;
 
     CacheLoaderSettings settings_;
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface const> cacheLoadingState_;
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState_;
     ExecutionContextType ctx_;
     std::unique_ptr<CacheLoaderType> loader_;
 
@@ -56,8 +56,8 @@ public:
     CacheLoader(
         util::config::ClioConfigDefinition const& config,
         std::shared_ptr<BackendInterface> backend,
-        data::LedgerCacheInterface& cache,
-        std::unique_ptr<data::LedgerCacheLoadingStateInterface const> cacheLoadingState
+        data::cache::LedgerCacheInterface& cache,
+        std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState
     )
         : backend_{std::move(backend)}
         , cache_{cache}

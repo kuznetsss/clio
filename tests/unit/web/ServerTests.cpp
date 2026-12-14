@@ -1,4 +1,4 @@
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "util/AssignRandomPort.hpp"
 #include "util/MockLedgerCache.hpp"
 #include "util/MockPrometheus.hpp"
@@ -215,7 +215,7 @@ makeServerSync(
     boost::asio::io_context& ioc,
     web::dosguard::DOSGuardInterface& dosGuard,
     std::shared_ptr<Executor> const& handler,
-    std::reference_wrapper<data::LedgerCacheInterface const> cache
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache
 )
 {
     auto result = web::makeHttpServer(config, ioc, dosGuard, handler, cache);

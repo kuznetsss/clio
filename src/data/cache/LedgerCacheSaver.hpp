@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "util/config/ConfigDefinition.hpp"
 
 #include <concepts>
@@ -9,7 +9,7 @@
 #include <string>
 #include <thread>
 
-namespace data {
+namespace data::cache {
 
 /**
  * @brief A concept for a class that can save ledger cache asynchronously.
@@ -77,4 +77,4 @@ public:
     waitToFinish();
 };
 
-}  // namespace data
+}  // namespace data::cache

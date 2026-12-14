@@ -1,10 +1,10 @@
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 
 #include <memory>
 
-namespace data {
+namespace data::cache {
 
 LedgerCacheLoadingState::LedgerCacheLoadingState(LedgerCacheInterface const& cache) : cache_(cache)
 {
@@ -41,4 +41,4 @@ LedgerCacheLoadingState::clone() const
     return std::make_unique<LedgerCacheLoadingState>(*this);
 }
 
-}  // namespace data
+}  // namespace data::cache

@@ -1,6 +1,6 @@
 #include "data/BackendInterface.hpp"
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCache.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "data/cassandra/Schema.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
@@ -74,7 +74,7 @@ makeMigrationTestManagerAndBackend(ClioConfigDefinition const& config)
 {
     auto const cfg = config.getObject("database.cassandra");
 
-    auto cache = data::LedgerCache{};
+    auto cache = data::cache::LedgerCache{};
     auto const backendPtr = std::make_shared<CassandraMigrationTestBackend>(
         data::cassandra::SettingsProvider{cfg}, cache
     );

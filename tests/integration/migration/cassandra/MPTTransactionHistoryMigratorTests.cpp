@@ -1,6 +1,6 @@
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCache.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "data/cassandra/Schema.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
@@ -303,7 +303,7 @@ protected:
         },
     }};
 
-    data::LedgerCache cache_;
+    data::cache::LedgerCache cache_;
     std::shared_ptr<migration::cassandra::CassandraMigrationBackend> backend_;
     std::shared_ptr<migration::MigrationManagerInterface> manager_;
 

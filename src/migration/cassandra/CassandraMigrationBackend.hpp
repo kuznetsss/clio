@@ -1,7 +1,7 @@
 #pragma once
 
 #include "data/CassandraBackend.hpp"
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
 #include "data/cassandra/Types.hpp"
 #include "migration/cassandra/impl/CassandraMigrationSchema.hpp"
@@ -76,7 +76,7 @@ public:
      */
     explicit CassandraMigrationBackend(
         data::cassandra::SettingsProvider settingsProvider,
-        data::LedgerCacheInterface& cache
+        data::cache::LedgerCacheInterface& cache
     )
         : data::cassandra::CassandraBackend{auto{settingsProvider}, cache, false /* not readonly */}
         , settingsProvider_(std::move(settingsProvider))

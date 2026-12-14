@@ -2,8 +2,8 @@
 
 #include "data/BackendInterface.hpp"
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/Models.hpp"
 #include "util/Assert.hpp"
 #include "util/log/Logger.hpp"
@@ -24,7 +24,7 @@ namespace etl::impl {
 
 SuccessorExt::SuccessorExt(
     std::shared_ptr<BackendInterface> backend,
-    data::LedgerCacheInterface& cache
+    data::cache::LedgerCacheInterface& cache
 )
     : backend_(std::move(backend)), cache_(cache)
 {

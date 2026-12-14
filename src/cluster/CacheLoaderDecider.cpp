@@ -2,7 +2,7 @@
 
 #include "cluster/Backend.hpp"
 #include "cluster/ClioNode.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "util/Assert.hpp"
 #include "util/Spawn.hpp"
 
@@ -18,7 +18,7 @@ namespace cluster {
 
 CacheLoaderDecider::CacheLoaderDecider(
     boost::asio::thread_pool& ctx,
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface> cacheLoadingState
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState
 )
     : ctx_(ctx), cacheLoadingState_(std::move(cacheLoadingState))
 {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "data/cassandra/Handle.hpp"
 #include "data/cassandra/Schema.hpp"
 #include "data/cassandra/SettingsProvider.hpp"
@@ -37,7 +37,7 @@ public:
      */
     CassandraMigrationTestBackend(
         data::cassandra::SettingsProvider settingsProvider,
-        data::LedgerCacheInterface& cache
+        data::cache::LedgerCacheInterface& cache
     )
         : migration::cassandra::CassandraMigrationBackend(settingsProvider, cache)
         , settingsProvider_(std::move(settingsProvider))

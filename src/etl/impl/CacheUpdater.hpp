@@ -1,7 +1,7 @@
 #pragma once
 
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/CacheUpdaterInterface.hpp"
 #include "etl/Models.hpp"
 #include "util/log/Logger.hpp"
@@ -13,12 +13,12 @@
 namespace etl::impl {
 
 class CacheUpdater : public CacheUpdaterInterface {
-    std::reference_wrapper<data::LedgerCacheInterface> cache_;
+    std::reference_wrapper<data::cache::LedgerCacheInterface> cache_;
 
     util::Logger log_{"ETL"};
 
 public:
-    CacheUpdater(data::LedgerCacheInterface& cache) : cache_{cache}
+    CacheUpdater(data::cache::LedgerCacheInterface& cache) : cache_{cache}
     {
     }
 

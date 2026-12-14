@@ -1,8 +1,8 @@
 #pragma once
 
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCacheInterface.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
 #include "etl/CorruptionDetector.hpp"
 #include "util/Retry.hpp"
 #include "util/Spawn.hpp"
@@ -213,7 +213,7 @@ protected:
     util::Logger log_{"Backend"};
     mutable std::shared_mutex rngMtx_;
     std::optional<LedgerRange> range_;
-    std::reference_wrapper<LedgerCacheInterface> cache_;
+    std::reference_wrapper<cache::LedgerCacheInterface> cache_;
     std::optional<etl::CorruptionDetector> corruptionDetector_;
 
 public:
@@ -222,7 +222,7 @@ public:
      *
      * @param cache The ledger cache to use
      */
-    BackendInterface(LedgerCacheInterface& cache) : cache_{cache}
+    BackendInterface(cache::LedgerCacheInterface& cache) : cache_{cache}
     {
     }
 
@@ -252,7 +252,7 @@ public:
     /**
      * @return Immutable cache
      */
-    LedgerCacheInterface const&
+    cache::LedgerCacheInterface const&
     cache() const
     {
         return cache_;
@@ -261,7 +261,7 @@ public:
     /**
      * @return Mutable cache
      */
-    LedgerCacheInterface&
+    cache::LedgerCacheInterface&
     cache()
     {
         return cache_;

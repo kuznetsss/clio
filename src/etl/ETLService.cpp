@@ -1,9 +1,9 @@
 #include "etl/ETLService.hpp"
 
 #include "data/BackendInterface.hpp"
-#include "data/LedgerCacheInterface.hpp"
-#include "data/LedgerCacheLoadingState.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/CacheLoader.hpp"
 #include "etl/CacheLoaderInterface.hpp"
 #include "etl/CacheUpdaterInterface.hpp"
@@ -61,7 +61,7 @@ std::shared_ptr<ETLServiceInterface>
 ETLService::makeETLService(
     util::config::ClioConfigDefinition const& config,
     std::shared_ptr<SystemState> state,
-    std::unique_ptr<data::LedgerCacheLoadingStateInterface const> cacheLoadingState,
+    std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
     util::async::AnyExecutionContext ctx,
     std::shared_ptr<BackendInterface> backend,
     std::shared_ptr<feed::SubscriptionManagerInterface> subscriptions,

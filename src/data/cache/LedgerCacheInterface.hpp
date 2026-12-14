@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace data {
+namespace data::cache {
 
 /**
  * @brief Cache for an entire ledger.
@@ -191,4 +191,4 @@ public:
     isCurrentlyLoading() const = 0;
 };
 
-}  // namespace data
+}  // namespace data::cache

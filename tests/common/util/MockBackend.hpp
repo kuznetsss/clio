@@ -2,8 +2,8 @@
 
 #include "data/BackendInterface.hpp"
 #include "data/DBHelpers.hpp"
-#include "data/LedgerCache.hpp"
 #include "data/Types.hpp"
+#include "data/cache/LedgerCache.hpp"
 #include "util/config/ConfigDefinition.hpp"
 
 #include <boost/asio/spawn.hpp>
@@ -288,5 +288,6 @@ struct MockBackend : public BackendInterface {
     MOCK_METHOD(void, writeMigratorStatus, (std::string const&, std::string const&), (override));
 
 protected:
-    data::LedgerCache cache_;  // TODO: this should probably be injected and MockLedgerCache instead
+    // TODO: this should probably be injected and MockLedgerCache instead
+    data::cache::LedgerCache cache_;
 };

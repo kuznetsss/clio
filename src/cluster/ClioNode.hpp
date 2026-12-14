@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/LedgerCacheLoadingState.hpp"
+#include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
 
 #include <boost/json/conversion.hpp>
@@ -69,7 +69,7 @@ struct ClioNode {
     from(
         Uuid uuid,
         etl::WriterStateInterface const& writerState,
-        data::LedgerCacheLoadingStateInterface const& cacheLoadingState
+        data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
     );
 };
 

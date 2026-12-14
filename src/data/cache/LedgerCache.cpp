@@ -1,7 +1,7 @@
-#include "data/LedgerCache.hpp"
+#include "data/cache/LedgerCache.hpp"
 
 #include "data/Types.hpp"
-#include "data/impl/LedgerCacheFile.hpp"
+#include "data/cache/impl/LedgerCacheFile.hpp"
 #include "etl/Models.hpp"
 #include "util/Assert.hpp"
 
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace data {
+namespace data::cache {
 
 uint32_t
 LedgerCache::latestLedgerSequence() const
@@ -285,4 +285,4 @@ LedgerCache::isCurrentlyLoading() const
     return isCurrentlyLoading_;
 }
 
-}  // namespace data
+}  // namespace data::cache
