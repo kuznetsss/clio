@@ -1,10 +1,12 @@
 #include "data/cache/impl/ByteReader.hpp"
 
+#include "data/cache/impl/LittleEndian.hpp"
 #include "util/Assert.hpp"
 
 #include <fmt/format.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
@@ -21,7 +23,7 @@ ByteReader::ByteReader(std::string_view data) : data_(std::as_bytes(std::span{da
 }
 
 std::expected<std::span<std::byte const>, std::string>
-ByteReader::read(std::size_t size)
+ByteReader::readBytes(std::size_t size)
 {
     if (size > remaining()) {
         return std::unexpected{fmt::format(
@@ -34,6 +36,14 @@ ByteReader::read(std::size_t size)
     auto const bytes = data_.subspan(position_, size);
     position_ += size;
     return bytes;
+}
+
+std::expected<std::uint32_t, std::string>
+ByteReader::read()
+{
+    return readBytes(sizeof(std::uint32_t)).transform([](std::span<std::byte const> bytes) {
+        return fromLittleEndian<std::uint32_t>(bytes.first<sizeof(std::uint32_t)>());
+    });
 }
 
 std::size_t

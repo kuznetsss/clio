@@ -17,6 +17,7 @@ target_sources(
         data/cache/TypesTests.cpp
         data/cache/impl/ByteReaderTests.cpp
         data/cache/impl/ByteWriterTests.cpp
+        data/cache/impl/ChunkTests.cpp
         data/cache/impl/FileWriterTests.cpp
         data/cache/impl/InputFileTests.cpp
         data/cache/impl/LedgerCacheFileV1Tests.cpp

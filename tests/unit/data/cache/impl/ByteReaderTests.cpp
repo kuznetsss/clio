@@ -32,52 +32,52 @@ TEST(ByteReaderTest, SequentialReads)
     EXPECT_EQ(reader.remaining(), 6);
     EXPECT_EQ(reader.position(), 0);
 
-    auto const first = reader.read(2);
+    auto const first = reader.readBytes(2);
     ASSERT_TRUE(first.has_value()) << first.error();
     EXPECT_EQ(asString(*first), "ab");
     EXPECT_EQ(reader.position(), 2);
     EXPECT_EQ(reader.remaining(), 4);
 
-    auto const second = reader.read(4);
+    auto const second = reader.readBytes(4);
     ASSERT_TRUE(second.has_value()) << second.error();
     EXPECT_EQ(asString(*second), "cdef");
     EXPECT_EQ(reader.position(), 6);
     EXPECT_EQ(reader.remaining(), 0);
 }
 
-TEST(ByteReaderTest, ReadReturnsViewIntoSource)
+TEST(ByteReaderTest, ReadBytesReturnsViewIntoSource)
 {
     std::array<std::byte, 8> const source{};
     ByteReader reader{std::span<std::byte const>{source}};
 
-    ASSERT_TRUE(reader.read(3).has_value());
-    auto const bytes = reader.read(4);
+    ASSERT_TRUE(reader.readBytes(3).has_value());
+    auto const bytes = reader.readBytes(4);
     ASSERT_TRUE(bytes.has_value()) << bytes.error();
     EXPECT_EQ(bytes->data(), source.data() + 3);
     EXPECT_EQ(bytes->size(), 4);
 }
 
-TEST(ByteReaderTest, ShortReadFailsAndConsumesNothing)
+TEST(ByteReaderTest, ReadBytesShortReadFailsAndConsumesNothing)
 {
     ByteReader reader{"abcd"sv};
-    ASSERT_TRUE(reader.read(1).has_value());
+    ASSERT_TRUE(reader.readBytes(1).has_value());
 
-    auto const result = reader.read(4);
+    auto const result = reader.readBytes(4);
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), "Not enough data: requested 4 bytes at offset 1, but only 3 remain");
     EXPECT_EQ(reader.position(), 1);
     EXPECT_EQ(reader.remaining(), 3);
 
-    auto const rest = reader.read(3);
+    auto const rest = reader.readBytes(3);
     ASSERT_TRUE(rest.has_value()) << rest.error();
     EXPECT_EQ(asString(*rest), "bcd");
 }
 
-TEST(ByteReaderTest, ZeroSizeRead)
+TEST(ByteReaderTest, ReadBytesZeroSize)
 {
     ByteReader reader{"ab"sv};
 
-    auto const result = reader.read(0);
+    auto const result = reader.readBytes(0);
     ASSERT_TRUE(result.has_value()) << result.error();
     EXPECT_TRUE(result->empty());
     EXPECT_EQ(reader.position(), 0);
@@ -90,9 +90,9 @@ TEST(ByteReaderTest, EmptySource)
     EXPECT_EQ(reader.remaining(), 0);
     EXPECT_EQ(reader.position(), 0);
 
-    EXPECT_TRUE(reader.read(0).has_value());
-    EXPECT_FALSE(reader.read(1).has_value());
-    EXPECT_FALSE(reader.readLittleEndian<std::uint8_t>().has_value());
+    EXPECT_TRUE(reader.readBytes(0).has_value());
+    EXPECT_FALSE(reader.readBytes(1).has_value());
+    EXPECT_FALSE(reader.read().has_value());
 }
 
 TEST(ByteReaderTest, StringViewConstructorKeepsBinaryZeros)
@@ -101,50 +101,50 @@ TEST(ByteReaderTest, StringViewConstructorKeepsBinaryZeros)
     ByteReader reader{source};
     EXPECT_EQ(reader.remaining(), 3);
 
-    auto const bytes = reader.read(3);
+    auto const bytes = reader.readBytes(3);
     ASSERT_TRUE(bytes.has_value()) << bytes.error();
     EXPECT_EQ(reinterpret_cast<char const*>(bytes->data()), source.data());
     EXPECT_EQ(asString(*bytes), source);
 }
 
-TEST(ByteReaderTest, ReadLittleEndianGolden)
+TEST(ByteReaderTest, ReadIntegerGolden)
 {
-    ByteReader reader{"\x04\x03\x02\x01\x02\x01"sv};
+    ByteReader reader{"\x04\x03\x02\x01\xFF\x00\x00\x80"sv};
 
-    auto const u32 = reader.readLittleEndian<std::uint32_t>();
-    ASSERT_TRUE(u32.has_value()) << u32.error();
-    EXPECT_EQ(*u32, 0x01020304u);
+    auto const first = reader.read();
+    ASSERT_TRUE(first.has_value()) << first.error();
+    EXPECT_EQ(*first, 0x01020304u);
 
-    auto const u16 = reader.readLittleEndian<std::uint16_t>();
-    ASSERT_TRUE(u16.has_value()) << u16.error();
-    EXPECT_EQ(*u16, 0x0102);
+    auto const second = reader.read();
+    ASSERT_TRUE(second.has_value()) << second.error();
+    EXPECT_EQ(*second, 0x800000FFu);
     EXPECT_EQ(reader.remaining(), 0);
 }
 
-TEST(ByteReaderTest, ReadLittleEndianRoundTripWithByteWriter)
+TEST(ByteReaderTest, ReadIntegerRoundTripWithByteWriter)
 {
     ByteWriter writer;
-    writer.writeLittleEndian(std::uint8_t{0xAB});
-    writer.writeLittleEndian(std::uint16_t{0xBEEF});
-    writer.writeLittleEndian(std::uint32_t{0xDEADBEEFu});
-    writer.writeLittleEndian(std::numeric_limits<std::uint64_t>::max());
-    writer.writeLittleEndian(std::uint64_t{0});
+    writer.write(std::uint8_t{0xAB});
+    writer.write(std::uint16_t{0xBEEF});
+    writer.write(std::uint32_t{0xDEADBEEFu});
+    writer.write(std::uint64_t{std::numeric_limits<std::uint32_t>::max()});
+    writer.write(std::uint64_t{0});
     std::string const buffer = std::move(writer).take();
 
     ByteReader reader{buffer};
-    EXPECT_EQ(reader.readLittleEndian<std::uint8_t>(), std::uint8_t{0xAB});
-    EXPECT_EQ(reader.readLittleEndian<std::uint16_t>(), std::uint16_t{0xBEEF});
-    EXPECT_EQ(reader.readLittleEndian<std::uint32_t>(), std::uint32_t{0xDEADBEEFu});
-    EXPECT_EQ(reader.readLittleEndian<std::uint64_t>(), std::numeric_limits<std::uint64_t>::max());
-    EXPECT_EQ(reader.readLittleEndian<std::uint64_t>(), std::uint64_t{0});
+    EXPECT_EQ(reader.read(), std::uint32_t{0xAB});
+    EXPECT_EQ(reader.read(), std::uint32_t{0xBEEF});
+    EXPECT_EQ(reader.read(), std::uint32_t{0xDEADBEEFu});
+    EXPECT_EQ(reader.read(), std::numeric_limits<std::uint32_t>::max());
+    EXPECT_EQ(reader.read(), std::uint32_t{0});
     EXPECT_EQ(reader.remaining(), 0);
 }
 
-TEST(ByteReaderTest, ReadLittleEndianShortReadConsumesNothing)
+TEST(ByteReaderTest, ReadIntegerShortReadConsumesNothing)
 {
     ByteReader reader{"\x01\x02\x03"sv};
 
-    auto const result = reader.readLittleEndian<std::uint32_t>();
+    auto const result = reader.read();
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), "Not enough data: requested 4 bytes at offset 0, but only 3 remain");
     EXPECT_EQ(reader.position(), 0);
@@ -155,12 +155,12 @@ TEST(ByteReaderTest, BytesSince)
 {
     auto const source = "headerbodytail"sv;
     ByteReader reader{source};
-    ASSERT_TRUE(reader.read(6).has_value());
+    ASSERT_TRUE(reader.readBytes(6).has_value());
 
     auto const start = reader.position();
     EXPECT_TRUE(reader.bytesSince(start).empty());
 
-    ASSERT_TRUE(reader.read(4).has_value());
+    ASSERT_TRUE(reader.readBytes(4).has_value());
     auto const body = reader.bytesSince(start);
     EXPECT_EQ(asString(body), "body");
     EXPECT_EQ(reinterpret_cast<char const*>(body.data()), source.data() + start);
@@ -173,7 +173,7 @@ struct ByteReaderAssertTest : common::util::WithMockAssert {};
 TEST_F(ByteReaderAssertTest, BytesSinceStartPastPosition)
 {
     ByteReader reader{"abc"sv};
-    ASSERT_TRUE(reader.read(1).has_value());
+    ASSERT_TRUE(reader.readBytes(1).has_value());
 
     EXPECT_CLIO_ASSERT_FAIL({ [[maybe_unused]] auto const unused = reader.bytesSince(2); });
 }

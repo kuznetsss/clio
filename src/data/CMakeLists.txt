@@ -11,6 +11,7 @@ target_sources(
         cache/LedgerCacheSaver.cpp
         cache/impl/ByteReader.cpp
         cache/impl/ByteWriter.cpp
+        cache/impl/Chunk.cpp
         cache/impl/FileWriter.cpp
         cache/impl/InputFile.cpp
         cache/impl/LedgerCacheFileV1.cpp
