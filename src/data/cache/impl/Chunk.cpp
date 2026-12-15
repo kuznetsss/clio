@@ -98,7 +98,7 @@ Chunk::deserialize(ByteReader& reader)
 {
     auto const start = reader.position();
 
-    auto const numItems = reader.read();
+    auto const numItems = reader.read<std::uint32_t>();
     if (not numItems.has_value()) {
         return std::unexpected{
             fmt::format("Failed to read chunk item count: {}", numItems.error())
@@ -129,25 +129,24 @@ Chunk::deserialize(ByteReader& reader)
     DeserializedChunk result;
     result.entries.reserve(*numItems);
     for (std::uint32_t i = 0; i < *numItems; ++i) {
-        auto const keyBytes = reader.readBytes(kKeySize);
-        if (not keyBytes.has_value()) {
+        auto const key = reader.read<xrpl::uint256>();
+        if (not key.has_value()) {
             return std::unexpected{
-                fmt::format("Failed to read key of entry {}: {}", i, keyBytes.error())
+                fmt::format("Failed to read key of entry {}: {}", i, key.error())
             };
         }
-        auto const key = xrpl::uint256::fromVoid(keyBytes->data());
-        if (not result.entries.empty() and not(result.entries.back().key < key)) {
+        if (not result.entries.empty() and not(result.entries.back().key < *key)) {
             return std::unexpected{fmt::format("Keys are not strictly ascending at entry {}", i)};
         }
 
-        auto const seq = reader.read();
+        auto const seq = reader.read<std::uint32_t>();
         if (not seq.has_value()) {
             return std::unexpected{
                 fmt::format("Failed to read sequence of entry {}: {}", i, seq.error())
             };
         }
 
-        auto const blobSize = reader.read();
+        auto const blobSize = reader.read<std::uint32_t>();
         if (not blobSize.has_value()) {
             return std::unexpected{
                 fmt::format("Failed to read blob size of entry {}: {}", i, blobSize.error())
@@ -165,7 +164,7 @@ Chunk::deserialize(ByteReader& reader)
         auto const* blobData = reinterpret_cast<unsigned char const*>(blobBytes->data());
         result.entries.push_back(
             KeyValue{
-                .key = key,
+                .key = *key,
                 .entry =
                     CacheEntry{.seq = *seq, .blob = Blob(blobData, blobData + blobBytes->size())},
             }
@@ -173,12 +172,12 @@ Chunk::deserialize(ByteReader& reader)
     }
 
     auto const content = reader.bytesSince(start);
-    auto const storedHash = reader.readBytes(kHashSize);
+    auto const storedHash = reader.read<xrpl::uint256>();
     if (not storedHash.has_value()) {
         return std::unexpected{fmt::format("Failed to read chunk hash: {}", storedHash.error())};
     }
 
-    result.hash = xrpl::uint256::fromVoid(storedHash->data());
+    result.hash = *storedHash;
     if (auto const computedHash = util::sha256sum(asStringView(content));
         computedHash != result.hash) {
         return std::unexpected{fmt::format(

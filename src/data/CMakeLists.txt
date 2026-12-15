@@ -12,10 +12,12 @@ target_sources(
         cache/impl/ByteReader.cpp
         cache/impl/ByteWriter.cpp
         cache/impl/Chunk.cpp
+        cache/impl/File.cpp
         cache/impl/FileWriter.cpp
         cache/impl/InputFile.cpp
         cache/impl/LedgerCacheFileV1.cpp
         cache/impl/MappedFile.cpp
+        cache/impl/NetworkMessage.cpp
         cache/impl/OutputFile.cpp
         cassandra/impl/Future.cpp
         cassandra/impl/Cluster.cpp

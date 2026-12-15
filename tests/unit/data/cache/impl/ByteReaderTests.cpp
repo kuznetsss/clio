@@ -3,6 +3,7 @@
 #include "util/MockAssert.hpp"
 
 #include <gtest/gtest.h>
+#include <xrpl/basics/base_uint.h>
 
 #include <array>
 #include <cstddef>
@@ -92,7 +93,8 @@ TEST(ByteReaderTest, EmptySource)
 
     EXPECT_TRUE(reader.readBytes(0).has_value());
     EXPECT_FALSE(reader.readBytes(1).has_value());
-    EXPECT_FALSE(reader.read().has_value());
+    EXPECT_FALSE(reader.read<std::uint32_t>().has_value());
+    EXPECT_FALSE(reader.read<xrpl::uint256>().has_value());
 }
 
 TEST(ByteReaderTest, StringViewConstructorKeepsBinaryZeros)
@@ -111,11 +113,11 @@ TEST(ByteReaderTest, ReadIntegerGolden)
 {
     ByteReader reader{"\x04\x03\x02\x01\xFF\x00\x00\x80"sv};
 
-    auto const first = reader.read();
+    auto const first = reader.read<std::uint32_t>();
     ASSERT_TRUE(first.has_value()) << first.error();
     EXPECT_EQ(*first, 0x01020304u);
 
-    auto const second = reader.read();
+    auto const second = reader.read<std::uint32_t>();
     ASSERT_TRUE(second.has_value()) << second.error();
     EXPECT_EQ(*second, 0x800000FFu);
     EXPECT_EQ(reader.remaining(), 0);
@@ -132,11 +134,11 @@ TEST(ByteReaderTest, ReadIntegerRoundTripWithByteWriter)
     std::string const buffer = std::move(writer).take();
 
     ByteReader reader{buffer};
-    EXPECT_EQ(reader.read(), std::uint32_t{0xAB});
-    EXPECT_EQ(reader.read(), std::uint32_t{0xBEEF});
-    EXPECT_EQ(reader.read(), std::uint32_t{0xDEADBEEFu});
-    EXPECT_EQ(reader.read(), std::numeric_limits<std::uint32_t>::max());
-    EXPECT_EQ(reader.read(), std::uint32_t{0});
+    EXPECT_EQ(reader.read<std::uint32_t>(), std::uint32_t{0xAB});
+    EXPECT_EQ(reader.read<std::uint32_t>(), std::uint32_t{0xBEEF});
+    EXPECT_EQ(reader.read<std::uint32_t>(), std::uint32_t{0xDEADBEEFu});
+    EXPECT_EQ(reader.read<std::uint32_t>(), std::numeric_limits<std::uint32_t>::max());
+    EXPECT_EQ(reader.read<std::uint32_t>(), std::uint32_t{0});
     EXPECT_EQ(reader.remaining(), 0);
 }
 
@@ -144,11 +146,58 @@ TEST(ByteReaderTest, ReadIntegerShortReadConsumesNothing)
 {
     ByteReader reader{"\x01\x02\x03"sv};
 
-    auto const result = reader.read();
+    auto const result = reader.read<std::uint32_t>();
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), "Not enough data: requested 4 bytes at offset 0, but only 3 remain");
     EXPECT_EQ(reader.position(), 0);
     EXPECT_EQ(reader.remaining(), 3);
+}
+
+TEST(ByteReaderTest, ReadUint256Golden)
+{
+    auto const source =
+        "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F"
+        "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F"
+        "tail"sv;
+    ByteReader reader{source};
+
+    auto const result = reader.read<xrpl::uint256>();
+    ASSERT_TRUE(result.has_value()) << result.error();
+    EXPECT_EQ(
+        *result, xrpl::uint256{"000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"}
+    );
+    EXPECT_EQ(reader.position(), xrpl::uint256::kBytes);
+    EXPECT_EQ(reader.remaining(), 4);
+}
+
+TEST(ByteReaderTest, ReadUint256RoundTripWithByteWriter)
+{
+    xrpl::uint256 const first{"E0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF"};
+    xrpl::uint256 const second{42};
+
+    ByteWriter writer;
+    writer.write(first);
+    writer.write(second);
+    std::string const buffer = std::move(writer).take();
+
+    ByteReader reader{buffer};
+    EXPECT_EQ(reader.read<xrpl::uint256>(), first);
+    EXPECT_EQ(reader.read<xrpl::uint256>(), second);
+    EXPECT_EQ(reader.remaining(), 0);
+}
+
+TEST(ByteReaderTest, ReadUint256ShortReadConsumesNothing)
+{
+    std::string const source(xrpl::uint256::kBytes - 1, '\x01');
+    ByteReader reader{source};
+
+    auto const result = reader.read<xrpl::uint256>();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(), "Not enough data: requested 32 bytes at offset 0, but only 31 remain"
+    );
+    EXPECT_EQ(reader.position(), 0);
+    EXPECT_EQ(reader.remaining(), 31);
 }
 
 TEST(ByteReaderTest, BytesSince)

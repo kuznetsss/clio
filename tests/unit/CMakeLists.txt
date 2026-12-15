@@ -18,11 +18,13 @@ target_sources(
         data/cache/impl/ByteReaderTests.cpp
         data/cache/impl/ByteWriterTests.cpp
         data/cache/impl/ChunkTests.cpp
+        data/cache/impl/FileTests.cpp
         data/cache/impl/FileWriterTests.cpp
         data/cache/impl/InputFileTests.cpp
         data/cache/impl/LedgerCacheFileV1Tests.cpp
         data/cache/impl/LittleEndianTests.cpp
         data/cache/impl/MappedFileTests.cpp
+        data/cache/impl/NetworkMessageTests.cpp
         data/cache/impl/OutputFileTests.cpp
         data/cassandra/AsyncExecutorTests.cpp
         data/cassandra/ErrorTests.cpp

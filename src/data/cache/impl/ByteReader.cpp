@@ -4,6 +4,7 @@
 #include "util/Assert.hpp"
 
 #include <fmt/format.h>
+#include <xrpl/basics/base_uint.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -38,11 +39,21 @@ ByteReader::readBytes(std::size_t size)
     return bytes;
 }
 
+template <>
 std::expected<std::uint32_t, std::string>
-ByteReader::read()
+ByteReader::read<std::uint32_t>()
 {
     return readBytes(sizeof(std::uint32_t)).transform([](std::span<std::byte const> bytes) {
         return fromLittleEndian<std::uint32_t>(bytes.first<sizeof(std::uint32_t)>());
+    });
+}
+
+template <>
+std::expected<xrpl::uint256, std::string>
+ByteReader::read<xrpl::uint256>()
+{
+    return readBytes(xrpl::uint256::kBytes).transform([](std::span<std::byte const> bytes) {
+        return xrpl::uint256::fromVoid(bytes.data());
     });
 }
 

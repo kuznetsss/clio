@@ -1,5 +1,8 @@
 #pragma once
 
+#include <xrpl/basics/base_uint.h>
+
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -8,6 +11,12 @@
 #include <string_view>
 
 namespace data::cache::impl {
+
+/**
+ * @brief A type that ByteReader::read can decode; mirrors the ByteWriter::write overloads.
+ */
+template <typename T>
+concept ReadableType = std::same_as<T, std::uint32_t> or std::same_as<T, xrpl::uint256>;
 
 /**
  * @brief A cursor over non-owning contiguous memory that returns views into it.
@@ -45,14 +54,18 @@ public:
     readBytes(std::size_t size);
 
     /**
-     * @brief Read an integer stored as 4 little-endian bytes, the encoding ByteWriter uses for
-     * every integer.
+     * @brief Read a value in the encoding ByteWriter::write uses for it.
      *
-     * If fewer than 4 bytes remain, an error is returned and nothing is consumed.
+     * - std::uint32_t: 4 little-endian bytes, the encoding ByteWriter uses for every integer.
+     * - xrpl::uint256: 32 raw bytes in their in-memory order.
      *
+     * If fewer bytes remain than the value takes, an error is returned and nothing is consumed.
+     *
+     * @tparam T The type to read; std::uint32_t or xrpl::uint256
      * @return The decoded value; an error as a string if not enough bytes remain
      */
-    [[nodiscard]] std::expected<std::uint32_t, std::string>
+    template <ReadableType T>
+    [[nodiscard]] std::expected<T, std::string>
     read();
 
     /**
@@ -80,5 +93,13 @@ public:
     [[nodiscard]] std::span<std::byte const>
     bytesSince(std::size_t startPosition) const;
 };
+
+template <>
+std::expected<std::uint32_t, std::string>
+ByteReader::read<std::uint32_t>();
+
+template <>
+std::expected<xrpl::uint256, std::string>
+ByteReader::read<xrpl::uint256>();
 
 }  // namespace data::cache::impl
