@@ -44,6 +44,15 @@ public:
 
     LedgerCacheFileV1(std::string path);
 
+    /**
+     * @brief Write the data to the file in the v1 format.
+     *
+     * @note Production saves use the v2 format (see File); this function is kept only so tests can
+     * produce v1 files. Reading v1 is kept so a cache saved by an older Clio can still be loaded.
+     *
+     * @param dataView The data to write
+     * @return An error as a string if any
+     */
     std::expected<void, std::string>
     write(DataView dataView);
 

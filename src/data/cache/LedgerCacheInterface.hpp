@@ -189,7 +189,8 @@ public:
 
     /**
      * @brief Load the cache from file
-     * @note This operation takes about 7 seconds and it keeps mtx_ exclusively locked
+     * @note The file is decoded without holding mtx_; the lock is taken exclusively only to swap in
+     * the loaded data
      *
      * @param path The file path to load data from
      * @param minLatestSequence The minimum allowed value of the latestLedgerSequence in cache file

@@ -2,10 +2,12 @@
 
 #include "data/Types.hpp"
 #include "data/cache/Types.hpp"
+#include "data/cache/impl/File.hpp"
 #include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "etl/Models.hpp"
 #include "util/Assert.hpp"
 
+#include <fmt/format.h>
 #include <xrpl/basics/base_uint.h>
 
 #include <algorithm>
@@ -13,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -22,6 +25,36 @@
 #include <vector>
 
 namespace data::cache {
+
+namespace {
+
+/**
+ * @brief Read a cache file in any supported format: try v2 first, then v1.
+ *
+ * Each reader checks the version first, so a file in the other format is rejected without reading
+ * it. Deleted objects of a v1 file are dropped: the v2 format doesn't store them either.
+ *
+ * @param path The path of the cache file
+ * @param minLatestSequence The minimum acceptable latest sequence of the file
+ * @return The decoded cache; an error with the reason from each reader if neither accepts the file
+ */
+std::expected<impl::File::Data, std::string>
+readCacheFile(std::string const& path, uint32_t minLatestSequence)
+{
+    auto v2 = impl::File::read(path, minLatestSequence);
+    if (v2.has_value())
+        return v2;
+
+    auto v1 = impl::LedgerCacheFileV1{path}.read(minLatestSequence);
+    if (v1.has_value())
+        return impl::File::Data{.latestSeq = v1->latestSeq, .map = std::move(v1->map)};
+
+    return std::unexpected{
+        fmt::format("Failed to load cache file as v2 ({}) or as v1 ({})", v2.error(), v1.error())
+    };
+}
+
+}  // namespace
 
 uint32_t
 LedgerCache::latestLedgerSequence() const
@@ -265,29 +298,41 @@ LedgerCache::saveToFile(std::string const& path) const
         return std::unexpected{"Ledger cache is not full"};
     }
 
-    impl::LedgerCacheFileV1 file{path};
+    // One lock for the whole save keeps the map, and so the chunk count, fixed while ETL runs
     std::shared_lock const lock{mtx_};
-    impl::LedgerCacheFileV1::DataView const data{
-        .latestSeq = latestSeq_,
-        .map = map_,
-        .deleted = deleted_,
-    };
-    return file.write(data);
+    auto const numChunks = static_cast<std::uint32_t>((map_.size() + kChunkSize - 1) / kChunkSize);
+    auto writer = impl::File::Writer::create(path, latestSeq_, numChunks);
+    if (not writer.has_value())
+        return std::unexpected{std::move(writer).error()};
+
+    // Chunks are written until the map is exhausted, so every entry is saved; the writer asserts
+    // that the number of chunks matches numChunks
+    std::vector<KeyValue> chunk;
+    chunk.reserve(std::min(kChunkSize, map_.size()));
+    for (auto it = map_.begin(); it != map_.end();) {
+        chunk.clear();
+        for (; it != map_.end() and chunk.size() < kChunkSize; ++it)
+            chunk.push_back({.key = it->first, .entry = it->second});
+
+        if (auto const result = writer->writeChunk(chunk); not result.has_value())
+            return std::unexpected{result.error()};
+    }
+
+    return std::move(writer).value().finish();
 }
 
 std::expected<void, std::string>
 LedgerCache::loadFromFile(std::string const& path, uint32_t minLatestSequence)
 {
-    impl::LedgerCacheFileV1 file{path};
-    auto data = file.read(minLatestSequence);
+    auto data = readCacheFile(path, minLatestSequence);
     if (not data.has_value()) {
         return std::unexpected(std::move(data).error());
     }
-    auto [latestSeq, map, deleted] = std::move(data).value();
+    auto [latestSeq, map] = std::move(data).value();
     std::unique_lock const lock{mtx_};
     latestSeq_ = latestSeq;
     map_ = std::move(map);
-    deleted_ = std::move(deleted);
+    deleted_.clear();
     full_ = true;
     return {};
 }

@@ -2,6 +2,8 @@
 #include "data/cache/LedgerCache.hpp"
 #include "data/cache/LedgerCacheInterface.hpp"
 #include "data/cache/Types.hpp"
+#include "data/cache/impl/File.hpp"
+#include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "etl/Models.hpp"
 #include "util/MockPrometheus.hpp"
 #include "util/TmpFile.hpp"
@@ -13,6 +15,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -163,7 +168,7 @@ TEST_F(LedgerCacheSaveLoadTest, saveAndLoadFromFile)
     EXPECT_EQ(newCache.latestLedgerSequence(), cache.latestLedgerSequence());
 }
 
-TEST_F(LedgerCacheSaveLoadTest, saveAndLoadFromFileWithDeletedObjects)
+TEST_F(LedgerCacheSaveLoadTest, saveAndLoadFromFileDropsDeletedObjects)
 {
     cache.update(objs, kLedgerSeq - 1);
 
@@ -195,11 +200,8 @@ TEST_F(LedgerCacheSaveLoadTest, saveAndLoadFromFileWithDeletedObjects)
     auto loadResult = newCache.loadFromFile(tmpFile.path, 0);
     ASSERT_TRUE(loadResult.has_value()) << "Load failed: " << loadResult.error();
 
-    // Verify deleted object is preserved
-    auto const loadedDeletedBlob = newCache.getDeleted(key1, kLedgerSeq - 1);
-    ASSERT_TRUE(loadedDeletedBlob.has_value());
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-    EXPECT_EQ(loadedDeletedBlob.value(), deletedBlob);
+    // The v2 file doesn't store deleted objects
+    EXPECT_FALSE(newCache.getDeleted(key1, kLedgerSeq - 1).has_value());
 
     // Verify active object
     auto const loadedBlob1 = newCache.get(key1, kLedgerSeq);
@@ -209,6 +211,7 @@ TEST_F(LedgerCacheSaveLoadTest, saveAndLoadFromFileWithDeletedObjects)
     ASSERT_TRUE(loadedBlob2.has_value());
     EXPECT_EQ(loadedBlob2.value(), blob2);  // NOLINT(bugprone-unchecked-optional-access)
 
+    EXPECT_EQ(newCache.size(), 1u);
     EXPECT_TRUE(newCache.isFull());
     EXPECT_EQ(newCache.latestLedgerSequence(), cache.latestLedgerSequence());
 }
@@ -240,8 +243,8 @@ TEST_F(LedgerCacheSaveLoadTest, RejectOldCacheFile)
 
     LedgerCache newCache;
     auto const loadResult = newCache.loadFromFile(tmpFile.path, cacheSeq + 1);
-    EXPECT_FALSE(loadResult.has_value());
-    EXPECT_THAT(loadResult.error(), ::testing::HasSubstr("too low"));
+    ASSERT_FALSE(loadResult.has_value());
+    EXPECT_THAT(loadResult.error(), ::testing::HasSubstr("lower than the minimum"));
 }
 
 TEST_F(LedgerCacheSaveLoadTest, AcceptRecentCacheFile)
@@ -455,4 +458,211 @@ TEST_F(LedgerCacheGetChunkTest, latestSeqFollowsCacheUpdates)
         chunk->entries.front(),
         (KeyValue{.key = expected.front().key, .entry = {.seq = kLedgerSeq + 1, .blob = {42}}})
     );
+}
+
+namespace {
+
+[[nodiscard]] std::string
+readFileContents(std::string const& path)
+{
+    std::ifstream file{path, std::ios::binary};
+    return std::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+}
+
+}  // namespace
+
+struct LedgerCacheFileFormatTest : LedgerCacheTest {
+    static constexpr uint32_t kLedgerSeq = 100;
+    TmpFile tmpFile = TmpFile::empty();
+
+    /**
+     * @brief Fill the cache with objects with keys 1..count and small blobs, and mark it full.
+     *
+     * @param count The number of objects to add
+     * @return The expected content of the cache
+     */
+    CacheMap
+    fill(std::size_t count)
+    {
+        std::vector<etl::model::Object> objs;
+        CacheMap expected;
+        objs.reserve(count);
+        for (std::size_t i = 1; i <= count; ++i) {
+            xrpl::uint256 const key{i};
+            data::Blob const blob{
+                static_cast<unsigned char>(i),
+                static_cast<unsigned char>(i >> 8),
+            };
+            objs.push_back(
+                etl::model::Object{
+                    .key = key,
+                    .keyRaw = {},
+                    .data = blob,
+                    .dataRaw = {},
+                    .successor = {},
+                    .predecessor = {},
+                    .type = {},
+                }
+            );
+            expected.emplace(key, CacheEntry{.seq = kLedgerSeq, .blob = blob});
+        }
+        cache.update(objs, kLedgerSeq);
+        cache.setFull();
+        return expected;
+    }
+
+    /**
+     * @brief Collect all entries of a cache through getChunk().
+     *
+     * @param ledgerCache The cache to read
+     * @return All entries; empty if the cache is not full
+     */
+    static CacheMap
+    entriesOf(LedgerCache const& ledgerCache)
+    {
+        CacheMap result;
+        std::optional<xrpl::uint256> after;
+        while (true) {
+            auto const chunk = ledgerCache.getChunk(after);
+            if (not chunk.has_value() or chunk->entries.empty())
+                return result;
+
+            for (auto const& [key, entry] : chunk->entries)
+                result.emplace(key, entry);
+            after = chunk->entries.back().key;
+        }
+    }
+
+    void
+    saveAndLoadRoundTrip(std::size_t count)
+    {
+        auto const expected = fill(count);
+
+        auto const saveResult = cache.saveToFile(tmpFile.path);
+        ASSERT_TRUE(saveResult.has_value()) << "Save failed: " << saveResult.error();
+
+        LedgerCache newCache;
+        auto const loadResult = newCache.loadFromFile(tmpFile.path, kLedgerSeq);
+        ASSERT_TRUE(loadResult.has_value()) << "Load failed: " << loadResult.error();
+
+        EXPECT_TRUE(newCache.isFull());
+        EXPECT_EQ(newCache.latestLedgerSequence(), kLedgerSeq);
+        EXPECT_EQ(newCache.size(), count);
+        EXPECT_EQ(entriesOf(newCache), expected);
+    }
+};
+
+TEST_F(LedgerCacheFileFormatTest, saveAndLoadMoreThanChunkSizeEntries)
+{
+    saveAndLoadRoundTrip((LedgerCacheInterface::kChunkSize * 2) + 3);
+}
+
+TEST_F(LedgerCacheFileFormatTest, saveAndLoadExactlyChunkSizeEntries)
+{
+    saveAndLoadRoundTrip(LedgerCacheInterface::kChunkSize);
+}
+
+TEST_F(LedgerCacheFileFormatTest, saveAndLoadEmptyCache)
+{
+    saveAndLoadRoundTrip(0);
+}
+
+TEST_F(LedgerCacheFileFormatTest, savedFileIsV2)
+{
+    auto const expected = fill(3);
+
+    auto const saveResult = cache.saveToFile(tmpFile.path);
+    ASSERT_TRUE(saveResult.has_value()) << "Save failed: " << saveResult.error();
+
+    EXPECT_EQ(readFileContents(tmpFile.path).substr(0, 4), (std::string{"\x02\x00\x00\x00", 4}));
+
+    auto const data = impl::File::read(tmpFile.path, 0);
+    ASSERT_TRUE(data.has_value()) << "Read failed: " << data.error();
+    EXPECT_EQ(*data, (impl::File::Data{.latestSeq = kLedgerSeq, .map = expected}));
+}
+
+TEST_F(LedgerCacheFileFormatTest, loadV1File)
+{
+    CacheMap const map{
+        {xrpl::uint256{1}, CacheEntry{.seq = kLedgerSeq - 1, .blob = {1, 2, 3}}},
+        {xrpl::uint256{2}, CacheEntry{.seq = kLedgerSeq, .blob = {4, 5}}},
+    };
+    CacheMap const deleted{
+        {xrpl::uint256{3}, CacheEntry{.seq = kLedgerSeq - 1, .blob = {6}}},
+    };
+    auto const writeResult = impl::LedgerCacheFileV1{tmpFile.path}.write(
+        {.latestSeq = kLedgerSeq, .map = map, .deleted = deleted}
+    );
+    ASSERT_TRUE(writeResult.has_value()) << "Write failed: " << writeResult.error();
+
+    auto const loadResult = cache.loadFromFile(tmpFile.path, kLedgerSeq);
+    ASSERT_TRUE(loadResult.has_value()) << "Load failed: " << loadResult.error();
+
+    EXPECT_TRUE(cache.isFull());
+    EXPECT_EQ(cache.latestLedgerSequence(), kLedgerSeq);
+    EXPECT_EQ(entriesOf(cache), map);
+
+    // Deleted objects are dropped, as for a v2 file
+    EXPECT_FALSE(cache.getDeleted(xrpl::uint256{3}, kLedgerSeq).has_value());
+}
+
+TEST_F(LedgerCacheFileFormatTest, loadTooOldV1FileFails)
+{
+    CacheMap const map{{xrpl::uint256{1}, CacheEntry{.seq = kLedgerSeq, .blob = {1}}}};
+    auto const writeResult = impl::LedgerCacheFileV1{tmpFile.path}.write(
+        {.latestSeq = kLedgerSeq, .map = map, .deleted = {}}
+    );
+    ASSERT_TRUE(writeResult.has_value()) << "Write failed: " << writeResult.error();
+
+    auto const loadResult = cache.loadFromFile(tmpFile.path, kLedgerSeq + 1);
+    ASSERT_FALSE(loadResult.has_value());
+    EXPECT_THAT(loadResult.error(), ::testing::HasSubstr("too low"));
+    EXPECT_FALSE(cache.isFull());
+}
+
+TEST_F(LedgerCacheFileFormatTest, loadUnknownVersionFails)
+{
+    // Version 7 followed by enough bytes for both readers to get past their header reads
+    TmpFile const file{std::string{"\x07\x00\x00\x00", 4} + std::string(64, '\x01')};
+
+    auto const loadResult = cache.loadFromFile(file.path, 0);
+    ASSERT_FALSE(loadResult.has_value());
+    EXPECT_THAT(
+        loadResult.error(),
+        ::testing::AllOf(
+            ::testing::HasSubstr("as v2 (Unsupported cache file version 7"),
+            ::testing::HasSubstr("as v1 (Cache has wrong version: expected 1 found 7")
+        )
+    );
+    EXPECT_FALSE(cache.isFull());
+}
+
+TEST_F(LedgerCacheFileFormatTest, loadEmptyFileFails)
+{
+    auto const loadResult = cache.loadFromFile(tmpFile.path, 0);
+    ASSERT_FALSE(loadResult.has_value());
+    EXPECT_THAT(
+        loadResult.error(),
+        ::testing::AllOf(
+            ::testing::HasSubstr("as v2 ("),
+            ::testing::HasSubstr("as v1 (Error reading cache header")
+        )
+    );
+    EXPECT_FALSE(cache.isFull());
+}
+
+TEST_F(LedgerCacheFileFormatTest, loadTooShortFileFails)
+{
+    TmpFile const file{std::string{"\x02\x00", 2}};
+
+    auto const loadResult = cache.loadFromFile(file.path, 0);
+    ASSERT_FALSE(loadResult.has_value());
+    EXPECT_THAT(
+        loadResult.error(),
+        ::testing::AllOf(
+            ::testing::HasSubstr("as v2 ("),
+            ::testing::HasSubstr("as v1 (Error reading cache header")
+        )
+    );
+    EXPECT_FALSE(cache.isFull());
 }

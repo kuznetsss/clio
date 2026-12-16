@@ -232,7 +232,9 @@ public:
     waitUntilCacheContainsSeq(uint32_t seq) override;
 
     /**
-     * @brief Save the cache to file.
+     * @brief Save the cache to file in the v2 format.
+     *
+     * Recently deleted objects (see getDeleted()) are not saved.
      *
      * @param path The file path to save the cache to
      * @return An error as a string if any
@@ -241,7 +243,9 @@ public:
     saveToFile(std::string const& path) const override;
 
     /**
-     * @brief Load the cache from file.
+     * @brief Load the cache from a v1 or v2 file.
+     *
+     * Recently deleted objects (see getDeleted()) are not restored, from either version.
      *
      * @param path The file path to load data from
      * @param minLatestSequence The minimum allowed value of the latestLedgerSequence in cache file
