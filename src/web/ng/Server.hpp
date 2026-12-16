@@ -114,8 +114,9 @@ public:
     /**
      * @brief Set handler for GET requests.
      * @note This method can't be called after run() is called.
+     * @note Requests are matched on the path only: the query string is ignored for routing.
      *
-     * @param target The target of the request.
+     * @param target The path of the request target to handle.
      * @param handler The handler to set.
      */
     void
@@ -124,8 +125,9 @@ public:
     /**
      * @brief Set handler for POST requests.
      * @note This method can't be called after run() is called.
+     * @note Requests are matched on the path only: the query string is ignored for routing.
      *
-     * @param target The target of the request.
+     * @param target The path of the request target to handle.
      * @param handler The handler to set.
      */
     void

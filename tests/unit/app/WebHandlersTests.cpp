@@ -122,6 +122,19 @@ TEST_F(MetricsHandlerTests, Call)
     });
 }
 
+TEST_F(MetricsHandlerTests, CallWithQueryStringIsBadRequest)
+{
+    web::ng::Request const requestWithQuery{
+        http::request<http::string_body>{http::verb::get, "/metrics?foo=bar", 11}
+    };
+    EXPECT_CALL(*adminVerifier, isAdmin).WillOnce(testing::Return(true));
+    runSpawn([&](boost::asio::yield_context yield) {
+        auto response = metricsHandler(requestWithQuery, connectionMock, nullptr, yield);
+        auto const httpResponse = std::move(response).intoHttpResponse();
+        EXPECT_EQ(httpResponse.result(), boost::beast::http::status::bad_request);
+    });
+}
+
 struct HealthCheckHandlerTests : SyncAsioContextTest, WebHandlersTest {
     web::ng::Request request{http::request<http::string_body>{http::verb::get, "/", 11}};
     HealthCheckHandler healthCheckHandler;

@@ -9,6 +9,7 @@
 #include <boost/beast/http/verb.hpp>
 
 #include <optional>
+#include <string_view>
 
 namespace util::prometheus {
 
@@ -16,10 +17,19 @@ namespace http = boost::beast::http;
 
 namespace {
 
+constexpr std::string_view kMetricsPath = "/metrics";
+
+/**
+ * @brief Whether the request targets the metrics path, with or without a query string.
+ *
+ * Matching on the path only keeps this consistent with web::ng routing, which strips the query
+ * string before dispatching to the metrics handler.
+ */
 bool
 isPrometheusRequest(http::request<http::string_body> const& req)
 {
-    return req.method() == http::verb::get && req.target() == "/metrics";
+    auto const target = req.target();
+    return req.method() == http::verb::get && target.substr(0, target.find('?')) == kMetricsPath;
 }
 
 }  // namespace
@@ -34,6 +44,12 @@ handlePrometheusRequest(
 
     if (!prometheusRequest)
         return std::nullopt;
+
+    if (req.target() != kMetricsPath) {
+        return http::response<http::string_body>(
+            http::status::bad_request, req.version(), "Invalid params: metrics take no parameters"
+        );
+    }
 
     if (!isAdmin) {
         return http::response<http::string_body>(

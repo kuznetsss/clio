@@ -1,5 +1,6 @@
 #include "util/AsioContextTestFixture.hpp"
 #include "util/MockPrometheus.hpp"
+#include "util/NameGenerator.hpp"
 #include "util/Spawn.hpp"
 #include "util/Taggable.hpp"
 #include "util/UnsupportedType.hpp"
@@ -215,6 +216,133 @@ TEST_F(ConnectionHandlerSequentialProcessingTest, Receive_Handle_BadTarget_Send)
         connectionHandler.processConnection(std::move(mockHttpConnection), yield);
     });
 }
+
+struct ConnectionHandlerRoutingTestBundle {
+    std::string testName;
+    http::verb method;
+    std::string target;
+    bool expectHandled;
+};
+
+struct ConnectionHandlerRoutingTest
+    : ConnectionHandlerSequentialProcessingTest,
+      testing::WithParamInterface<ConnectionHandlerRoutingTestBundle> {
+    static constexpr auto kHandlerTarget = "/v2/cache";
+
+    testing::StrictMock<testing::MockFunction<Response(
+        Request const&,
+        ConnectionMetadata const&,
+        web::SubscriptionContextPtr,
+        boost::asio::yield_context
+    )>>
+        getHandlerMock;
+    testing::StrictMock<testing::MockFunction<Response(
+        Request const&,
+        ConnectionMetadata const&,
+        web::SubscriptionContextPtr,
+        boost::asio::yield_context
+    )>>
+        postHandlerMock;
+};
+
+TEST_P(ConnectionHandlerRoutingTest, RoutesByPathOnly)
+{
+    connectionHandler.onGet(kHandlerTarget, getHandlerMock.AsStdFunction());
+    connectionHandler.onPost(kHandlerTarget, postHandlerMock.AsStdFunction());
+
+    std::string const requestMessage = "some message";
+    std::string const responseMessage = "some response";
+    auto const& param = GetParam();
+
+    EXPECT_CALL(*mockHttpConnection, wasUpgraded).WillOnce(Return(false));
+    EXPECT_CALL(*mockHttpConnection, receive)
+        .WillOnce(Return(makeRequest(
+            http::request<http::string_body>{param.method, param.target, 11, requestMessage}
+        )))
+        .WillOnce(Return(makeError(http::error::end_of_stream)));
+
+    if (param.expectHandled) {
+        auto& handlerMock = param.method == http::verb::get ? getHandlerMock : postHandlerMock;
+        EXPECT_CALL(handlerMock, Call)
+            .WillOnce([&](Request const& request, auto&&, auto&&, auto&&) {
+                EXPECT_EQ(request.target(), param.target);
+                EXPECT_EQ(request.message(), requestMessage);
+                return Response(http::status::ok, responseMessage, request);
+            });
+    }
+
+    EXPECT_CALL(*mockHttpConnection, send)
+        .WillOnce([&](Response response, auto&&) -> std::expected<void, web::ng::Error> {
+            if (param.expectHandled) {
+                EXPECT_EQ(response.message(), responseMessage);
+            } else {
+                EXPECT_EQ(response.message(), "Bad target");
+                EXPECT_EQ(
+                    std::move(response).intoHttpResponse().result(), http::status::bad_request
+                );
+            }
+            return {};
+        });
+
+    EXPECT_CALL(onDisconnectMock, Call)
+        .WillOnce([connectionPtr = mockHttpConnection.get()](Connection const& c) {
+            EXPECT_EQ(&c, connectionPtr);
+        });
+
+    runSpawn([this](boost::asio::yield_context yield) {
+        connectionHandler.processConnection(std::move(mockHttpConnection), yield);
+    });
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ConnectionHandlerRoutingTests,
+    ConnectionHandlerRoutingTest,
+    testing::Values(
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "GetExactPath",
+            .method = http::verb::get,
+            .target = "/v2/cache",
+            .expectHandled = true,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "GetWithQuery",
+            .method = http::verb::get,
+            .target = "/v2/cache?from=00ff",
+            .expectHandled = true,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "GetWithEmptyQuery",
+            .method = http::verb::get,
+            .target = "/v2/cache?",
+            .expectHandled = true,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "PostWithQuery",
+            .method = http::verb::post,
+            .target = "/v2/cache?from=00ff",
+            .expectHandled = true,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "UnknownPathWithQuery",
+            .method = http::verb::get,
+            .target = "/unknown?from=00ff",
+            .expectHandled = false,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "PathPrefixWithQuery",
+            .method = http::verb::get,
+            .target = "/v2/cachex?from=1",
+            .expectHandled = false,
+        },
+        ConnectionHandlerRoutingTestBundle{
+            .testName = "PathExtendedWithSubpath",
+            .method = http::verb::post,
+            .target = "/v2/cache/x?from=1",
+            .expectHandled = false,
+        }
+    ),
+    tests::util::kNameGenerator
+);
 
 TEST_F(ConnectionHandlerSequentialProcessingTest, Receive_Handle_BadMethod_Send)
 {

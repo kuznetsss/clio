@@ -81,9 +81,23 @@ public:
 
     static constexpr std::chrono::milliseconds kCloseConnectionTimeout{500};
 
+    /**
+     * @brief Set handler for GET requests.
+     * @note Requests are matched on the path only: the query string is ignored for routing.
+     *
+     * @param target The path of the request target to handle.
+     * @param handler The handler to set.
+     */
     void
     onGet(std::string const& target, MessageHandler handler);
 
+    /**
+     * @brief Set handler for POST requests.
+     * @note Requests are matched on the path only: the query string is ignored for routing.
+     *
+     * @param target The path of the request target to handle.
+     * @param handler The handler to set.
+     */
     void
     onPost(std::string const& target, MessageHandler handler);
 

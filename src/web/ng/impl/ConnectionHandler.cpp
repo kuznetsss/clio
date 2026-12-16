@@ -28,11 +28,24 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace web::ng::impl {
 
 namespace {
+
+/**
+ * @brief Get the path part of an HTTP request target, i.e. everything before the first '?'.
+ *
+ * @param target The request target.
+ * @return The target without the query string.
+ */
+[[nodiscard]] std::string_view
+targetPath(std::string_view target)
+{
+    return target.substr(0, target.find('?'));
+}
 
 Response
 handleHttpRequest(
@@ -44,7 +57,8 @@ handleHttpRequest(
 )
 {
     ASSERT(request.target().has_value(), "Got not a HTTP request");
-    auto const it = handlers.find(*request.target());  // NOLINT(bugprone-unchecked-optional-access)
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+    auto const it = handlers.find(targetPath(*request.target()));
     if (it == handlers.end()) {
         return Response{boost::beast::http::status::bad_request, "Bad target", request};
     }

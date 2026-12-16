@@ -13,7 +13,8 @@ namespace util::prometheus {
  *
  * @param req The http request from primetheus (required only to reply with the same http version)
  * @param isAdmin Whether the request is from an admin
- * @return nullopt if the request shouldn't be handled, respoce for Prometheus otherwise
+ * @return nullopt if the request shouldn't be handled, respoce for Prometheus otherwise. A GET to
+ * `/metrics` with a query string is handled and answered with 400 Bad Request.
  */
 std::optional<boost::beast::http::response<boost::beast::http::string_body>>
 handlePrometheusRequest(

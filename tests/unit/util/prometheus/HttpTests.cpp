@@ -86,6 +86,22 @@ INSTANTIATE_TEST_CASE_P(
             .prometheusEnabled = true,
             .expected = false
         },
+        PrometheusCheckRequestTestsParams{
+            .testName = "requestWithQuery",
+            .method = http::verb::get,
+            .target = "/metrics?foo=bar",
+            .isAdmin = true,
+            .prometheusEnabled = true,
+            .expected = true
+        },
+        PrometheusCheckRequestTestsParams{
+            .testName = "wrongTargetWithMetricsPrefix",
+            .method = http::verb::get,
+            .target = "/metricsx?foo=bar",
+            .isAdmin = true,
+            .prometheusEnabled = true,
+            .expected = false
+        },
     }),
     tests::util::kNameGenerator
 );
@@ -124,6 +140,19 @@ TEST_F(PrometheusHandleRequestTests, notAdmin)
     ASSERT_TRUE(response.has_value());
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
     EXPECT_EQ(response->result(), http::status::unauthorized);
+}
+
+TEST_F(PrometheusHandleRequestTests, queryStringIsRejected)
+{
+    for (auto const* target : {"/metrics?foo=bar", "/metrics?"}) {
+        http::request<http::string_body> const reqWithQuery{http::verb::get, target, 11};
+        auto response = handlePrometheusRequest(reqWithQuery, true);
+        ASSERT_TRUE(response.has_value()) << target;
+        // NOLINTBEGIN(bugprone-unchecked-optional-access)
+        EXPECT_EQ(response->result(), http::status::bad_request) << target;
+        EXPECT_EQ(response->body(), "Invalid params: metrics take no parameters") << target;
+        // NOLINTEND(bugprone-unchecked-optional-access)
+    }
 }
 
 TEST_F(PrometheusHandleRequestTests, responseWithCounter)
