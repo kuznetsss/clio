@@ -2,6 +2,7 @@
 
 #include "data/Types.hpp"
 #include "data/cache/LedgerCacheInterface.hpp"
+#include "data/cache/Types.hpp"
 #include "etl/Models.hpp"
 
 #include <gmock/gmock.h>
@@ -54,6 +55,13 @@ struct MockLedgerCache : data::cache::LedgerCacheInterface {
         std::optional<data::LedgerObject>,
         getPredecessor,
         (xrpl::uint256 const& a, uint32_t b),
+        (const, override)
+    );
+
+    MOCK_METHOD(
+        std::optional<data::cache::CacheChunk>,
+        getChunk,
+        (std::optional<xrpl::uint256> const& after),
         (const, override)
     );
 

@@ -1,4 +1,7 @@
+#include "data/Types.hpp"
 #include "data/cache/LedgerCache.hpp"
+#include "data/cache/LedgerCacheInterface.hpp"
+#include "data/cache/Types.hpp"
 #include "etl/Models.hpp"
 #include "util/MockPrometheus.hpp"
 #include "util/TmpFile.hpp"
@@ -8,7 +11,9 @@
 #include <gtest/gtest.h>
 #include <xrpl/basics/base_uint.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -253,4 +258,201 @@ TEST_F(LedgerCacheSaveLoadTest, AcceptRecentCacheFile)
     auto const loadResult = newCache.loadFromFile(tmpFile.path, cacheSeq - 1);
     ASSERT_TRUE(loadResult.has_value());
     EXPECT_EQ(newCache.latestLedgerSequence(), cacheSeq);
+}
+
+struct LedgerCacheGetChunkTest : LedgerCacheTest {
+    static constexpr uint32_t kLedgerSeq = 100;
+
+    /**
+     * @brief Fill the cache with objects whose keys are 1, 3, 5, ... (2 * count - 1).
+     *
+     * Odd keys leave gaps so tests can use keys that are not in the cache.
+     *
+     * @param count The number of objects to add
+     * @param markFull Whether to mark the cache as full after the update
+     * @return The expected cache entries in ascending key order
+     */
+    std::vector<KeyValue>
+    fill(std::size_t count, bool markFull = true)
+    {
+        std::vector<etl::model::Object> objs;
+        std::vector<KeyValue> expected;
+        objs.reserve(count);
+        expected.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            xrpl::uint256 const key{(2 * i) + 1};
+            data::Blob const blob{
+                static_cast<unsigned char>(i),
+                static_cast<unsigned char>(i >> 8),
+            };
+            objs.push_back(
+                etl::model::Object{
+                    .key = key,
+                    .keyRaw = {},
+                    .data = blob,
+                    .dataRaw = {},
+                    .successor = {},
+                    .predecessor = {},
+                    .type = {},
+                }
+            );
+            expected.push_back({.key = key, .entry = {.seq = kLedgerSeq, .blob = blob}});
+        }
+        cache.update(objs, kLedgerSeq);
+        if (markFull)
+            cache.setFull();
+        return expected;
+    }
+};
+
+TEST_F(LedgerCacheGetChunkTest, notFullReturnsNullopt)
+{
+    fill(3, false);
+    ASSERT_FALSE(cache.isFull());
+    EXPECT_FALSE(cache.getChunk(std::nullopt).has_value());
+}
+
+TEST_F(LedgerCacheGetChunkTest, disabledReturnsNullopt)
+{
+    fill(3);
+    cache.setDisabled();
+    ASSERT_TRUE(cache.isFull());
+    EXPECT_FALSE(cache.getChunk(std::nullopt).has_value());
+    EXPECT_FALSE(cache.getChunk(xrpl::uint256{1}).has_value());
+}
+
+TEST_F(LedgerCacheGetChunkTest, emptyFullCacheReturnsEmptyChunk)
+{
+    cache.update(std::vector<etl::model::Object>{}, kLedgerSeq);
+    cache.setFull();
+
+    auto const chunk = cache.getChunk(std::nullopt);
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(*chunk, (CacheChunk{.latestSeq = kLedgerSeq, .entries = {}}));
+}
+
+TEST_F(LedgerCacheGetChunkTest, noAfterReturnsEntriesFromBeginning)
+{
+    auto const expected = fill(5);
+
+    auto const chunk = cache.getChunk(std::nullopt);
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->latestSeq, kLedgerSeq);
+    EXPECT_EQ(chunk->latestSeq, cache.latestLedgerSequence());
+    EXPECT_EQ(chunk->entries, expected);
+}
+
+TEST_F(LedgerCacheGetChunkTest, afterExistingKeyReturnsEntriesStrictlyAfter)
+{
+    auto const expected = fill(5);
+
+    auto const chunk = cache.getChunk(expected[2].key);
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->latestSeq, kLedgerSeq);
+    EXPECT_EQ(chunk->entries, std::vector<KeyValue>(expected.begin() + 3, expected.end()));
+}
+
+TEST_F(LedgerCacheGetChunkTest, afterMissingKeyBetweenKeysReturnsEntriesFromNextKey)
+{
+    auto const expected = fill(5);
+
+    // Keys are 1, 3, 5, 7, 9; key 4 is not in the cache
+    auto const chunk = cache.getChunk(xrpl::uint256{4});
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->entries, std::vector<KeyValue>(expected.begin() + 2, expected.end()));
+}
+
+TEST_F(LedgerCacheGetChunkTest, afterMissingKeyBeforeFirstKeyReturnsAllEntries)
+{
+    auto const expected = fill(5);
+
+    // Key 0 is smaller than the first key 1
+    auto const chunk = cache.getChunk(xrpl::uint256{0});
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->entries, expected);
+}
+
+TEST_F(LedgerCacheGetChunkTest, afterLastKeyReturnsEmptyEntries)
+{
+    auto const expected = fill(5);
+
+    auto const chunk = cache.getChunk(expected.back().key);
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->latestSeq, kLedgerSeq);
+    EXPECT_TRUE(chunk->entries.empty());
+}
+
+TEST_F(LedgerCacheGetChunkTest, afterKeyGreaterThanLastKeyReturnsEmptyEntries)
+{
+    fill(5);
+
+    auto const chunk = cache.getChunk(xrpl::uint256{1000});
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->latestSeq, kLedgerSeq);
+    EXPECT_TRUE(chunk->entries.empty());
+}
+
+TEST_F(LedgerCacheGetChunkTest, exactlyChunkSizeEntries)
+{
+    auto const expected = fill(LedgerCacheInterface::kChunkSize);
+
+    auto const first = cache.getChunk(std::nullopt);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_EQ(first->entries, expected);
+
+    auto const second = cache.getChunk(first->entries.back().key);
+    ASSERT_TRUE(second.has_value());
+    EXPECT_EQ(second->latestSeq, kLedgerSeq);
+    EXPECT_TRUE(second->entries.empty());
+}
+
+TEST_F(LedgerCacheGetChunkTest, moreThanChunkSizeEntriesAreSplitIntoChunks)
+{
+    static constexpr std::size_t kExtra = 7;
+    auto const expected = fill(LedgerCacheInterface::kChunkSize + kExtra);
+
+    auto const first = cache.getChunk(std::nullopt);
+    ASSERT_TRUE(first.has_value());
+    ASSERT_EQ(first->entries.size(), LedgerCacheInterface::kChunkSize);
+
+    auto const second = cache.getChunk(first->entries.back().key);
+    ASSERT_TRUE(second.has_value());
+    ASSERT_EQ(second->entries.size(), kExtra);
+    EXPECT_EQ(second->latestSeq, kLedgerSeq);
+
+    auto const third = cache.getChunk(second->entries.back().key);
+    ASSERT_TRUE(third.has_value());
+    EXPECT_TRUE(third->entries.empty());
+
+    std::vector<KeyValue> all = first->entries;
+    all.insert(all.end(), second->entries.begin(), second->entries.end());
+    EXPECT_EQ(all, expected);
+}
+
+TEST_F(LedgerCacheGetChunkTest, latestSeqFollowsCacheUpdates)
+{
+    auto const expected = fill(3);
+
+    std::vector<etl::model::Object> const updates{
+        etl::model::Object{
+            .key = expected.front().key,
+            .keyRaw = {},
+            .data = {42},
+            .dataRaw = {},
+            .successor = {},
+            .predecessor = {},
+            .type = {},
+        },
+    };
+    cache.update(updates, kLedgerSeq + 1);
+
+    auto const chunk = cache.getChunk(std::nullopt);
+    ASSERT_TRUE(chunk.has_value());
+    EXPECT_EQ(chunk->latestSeq, kLedgerSeq + 1);
+    EXPECT_EQ(chunk->latestSeq, cache.latestLedgerSequence());
+    ASSERT_EQ(chunk->entries.size(), expected.size());
+    EXPECT_EQ(
+        chunk->entries.front(),
+        (KeyValue{.key = expected.front().key, .entry = {.seq = kLedgerSeq + 1, .blob = {42}}})
+    );
 }

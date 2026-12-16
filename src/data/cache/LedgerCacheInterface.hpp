@@ -1,6 +1,7 @@
 #pragma once
 
 #include "data/Types.hpp"
+#include "data/cache/Types.hpp"
 #include "etl/Models.hpp"
 
 #include <xrpl/basics/base_uint.h>
@@ -20,6 +21,11 @@ namespace data::cache {
  */
 class LedgerCacheInterface {
 public:
+    /**
+     * @brief The maximum number of entries in a single cache chunk.
+     */
+    static constexpr std::size_t kChunkSize = 10'000;
+
     virtual ~LedgerCacheInterface() = default;
     LedgerCacheInterface() = default;
     LedgerCacheInterface(LedgerCacheInterface&&) = delete;
@@ -91,6 +97,23 @@ public:
      */
     [[nodiscard]] virtual std::optional<LedgerObject>
     getPredecessor(xrpl::uint256 const& key, uint32_t seq) const = 0;
+
+    /**
+     * @brief Copy out a chunk of cache entries in ascending key order.
+     *
+     * The entries start at the first key strictly greater than @p after (the key does not need to
+     * be present in the cache), or at the first key of the cache when @p after is nullopt. At most
+     * @ref kChunkSize entries are returned. The entries and the latest sequence are read under the
+     * same shared lock, so the chunk is a consistent view of the cache at that sequence.
+     * Objects deleted in the latest ledger (see getDeleted()) are not included.
+     *
+     * @param after The key to start after; nullopt to start from the beginning of the cache
+     * @return nullopt if the cache can't be served (it is disabled or not full); otherwise a chunk
+     * with the cache's latest sequence and up to @ref kChunkSize entries. An empty entries vector
+     * means there are no more entries after @p after.
+     */
+    [[nodiscard]] virtual std::optional<CacheChunk>
+    getChunk(std::optional<xrpl::uint256> const& after) const = 0;
 
     /**
      * @brief Disables the cache.

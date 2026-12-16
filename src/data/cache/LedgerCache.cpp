@@ -1,12 +1,14 @@
 #include "data/cache/LedgerCache.hpp"
 
 #include "data/Types.hpp"
+#include "data/cache/Types.hpp"
 #include "data/cache/impl/LedgerCacheFileV1.hpp"
 #include "etl/Models.hpp"
 #include "util/Assert.hpp"
 
 #include <xrpl/basics/base_uint.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -141,6 +143,23 @@ LedgerCache::getPredecessor(xrpl::uint256 const& key, uint32_t seq) const
         return {};
     --e;
     return {{.key = e->first, .blob = e->second.blob}};
+}
+
+std::optional<CacheChunk>
+LedgerCache::getChunk(std::optional<xrpl::uint256> const& after) const
+{
+    std::shared_lock const lck{mtx_};
+    if (disabled_ or not full_)
+        return std::nullopt;
+
+    CacheChunk chunk{.latestSeq = latestSeq_, .entries = {}};
+    chunk.entries.reserve(std::min(kChunkSize, map_.size()));
+
+    auto it = after.has_value() ? map_.upper_bound(*after) : map_.begin();
+    for (; it != map_.end() and chunk.entries.size() < kChunkSize; ++it)
+        chunk.entries.push_back({.key = it->first, .entry = it->second});
+
+    return chunk;
 }
 
 std::optional<Blob>

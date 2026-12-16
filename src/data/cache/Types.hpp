@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <map>
+#include <vector>
 
 namespace data::cache {
 
@@ -34,6 +35,17 @@ struct KeyValue {
 
     bool
     operator==(KeyValue const&) const = default;
+};
+
+/**
+ * @brief A contiguous range of cache entries in key order, read under a single lock
+ */
+struct CacheChunk {
+    uint32_t latestSeq = 0;         ///< Latest sequence of the cache when the entries were read
+    std::vector<KeyValue> entries;  ///< Entries in ascending key order; at most kChunkSize
+
+    bool
+    operator==(CacheChunk const&) const = default;
 };
 
 }  // namespace data::cache

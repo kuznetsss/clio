@@ -152,6 +152,16 @@ public:
     getPredecessor(xrpl::uint256 const& key, uint32_t seq) const override;
 
     /**
+     * @brief Copy out up to @ref kChunkSize entries with keys strictly greater than @p after.
+     *
+     * @param after The key to start after; nullopt to start from the beginning of the cache
+     * @return nullopt if the cache is disabled or not full; otherwise the chunk (empty entries
+     * when there is nothing after @p after)
+     */
+    [[nodiscard]] std::optional<CacheChunk>
+    getChunk(std::optional<xrpl::uint256> const& after) const override;
+
+    /**
      * @brief Disables the cache.
      */
     void
