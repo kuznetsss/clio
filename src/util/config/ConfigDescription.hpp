@@ -407,6 +407,36 @@ This document provides a list of all available Clio configuration properties in 
             .value = "When false, Clio waits for cache saving to finish before shutting down. "
                      "When true, cache saving runs in parallel with other shutdown operations.",
         },
+        KV{
+            .key = "cache.share.mode",
+            .value = "Whether this node advertises itself to other nodes in the cluster as a "
+                     "source to load the ledger cache from. The node is advertised only while its "
+                     "cache is full. `never` (default): never advertise. `always`: always "
+                     "advertise. `when_not_writing`: advertise only while this node is not the "
+                     "ETL writer. When not `never`, exactly one of `cache.share.ip_address` or "
+                     "`cache.share.ip_command` must be set.",
+        },
+        KV{
+            .key = "cache.share.ip_address",
+            .value = "The IP address (IPv4 or IPv6; hostnames are not allowed) to advertise to "
+                     "other nodes as the address to load the cache from. The port is "
+                     "`server.port`. Can't be set together with `cache.share.ip_command`.",
+        },
+        KV{
+            .key = "cache.share.ip_command",
+            .value = "A shell command that prints the IP address to advertise to other nodes as "
+                     "the address to load the cache from. It runs once at startup via "
+                     "`/bin/sh -c` with a 5 second timeout. Its output, with surrounding "
+                     "whitespace trimmed, must be exactly an IPv4 or IPv6 address. A command "
+                     "failure, a timeout or an invalid output stops Clio at startup. Can't be set "
+                     "together with `cache.share.ip_address`.",
+        },
+        KV{
+            .key = "cache.share.require_ssl",
+            .value = "If true, other nodes must load the cache from this node over SSL/TLS and "
+                     "plain connections are refused. Requires `ssl_cert_file` and "
+                     "`ssl_key_file` to be set.",
+        },
         KV{.key = "log.channels.[].channel", .value = "The name of the log channel."},
         KV{.key = "log.channels.[].level", .value = "The log level for the specific log channel."},
         KV{

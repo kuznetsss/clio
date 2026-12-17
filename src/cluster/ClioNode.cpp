@@ -1,5 +1,6 @@
 #include "cluster/ClioNode.hpp"
 
+#include "cluster/CacheSource.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
 #include "util/TimeUtils.hpp"
@@ -7,11 +8,14 @@
 #include <boost/json/conversion.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
+#include <boost/json/value_from.hpp>
+#include <boost/json/value_to.hpp>
 #include <boost/uuid/uuid.hpp>
 
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -27,6 +31,7 @@ struct JsonFields {
     static constexpr std::string_view const kEtlStarted = "etl_started";
     static constexpr std::string_view const kCacheIsFull = "cache_is_full";
     static constexpr std::string_view const kCacheIsCurrentlyLoading = "cache_is_currently_loading";
+    static constexpr std::string_view const kCacheSource = "cache_source";
 };
 
 }  // namespace
@@ -72,6 +77,8 @@ tag_invoke(boost::json::value_from_tag, boost::json::value& jv, ClioNode const& 
         {JsonFields::kCacheIsFull, node.cacheIsFull},
         {JsonFields::kCacheIsCurrentlyLoading, node.cacheIsCurrentlyLoading},
     };
+    if (node.cacheSource.has_value())
+        jv.as_object()[JsonFields::kCacheSource] = boost::json::value_from(*node.cacheSource);
 }
 
 ClioNode
@@ -102,6 +109,13 @@ tag_invoke(boost::json::value_to_tag<ClioNode>, boost::json::value const& jv)
         ? obj.at(JsonFields::kCacheIsCurrentlyLoading).as_bool()
         : false;
 
+    // A malformed cache_source must not fail the whole record, so it is treated as absent
+    std::optional<CacheSource> cacheSource;
+    if (auto const* v = obj.if_contains(JsonFields::kCacheSource)) {
+        if (auto parsed = boost::json::try_value_to<CacheSource>(*v); parsed.has_value())
+            cacheSource = std::move(parsed).value();
+    }
+
     return ClioNode{
         // Json data doesn't contain uuid so leaving it empty here. It will be filled outside of
         // this parsing
@@ -111,6 +125,7 @@ tag_invoke(boost::json::value_to_tag<ClioNode>, boost::json::value const& jv)
         .etlStarted = etlStarted,
         .cacheIsFull = cacheIsFull,
         .cacheIsCurrentlyLoading = cacheIsCurrentlyLoading,
+        .cacheSource = std::move(cacheSource),
     };
 }
 

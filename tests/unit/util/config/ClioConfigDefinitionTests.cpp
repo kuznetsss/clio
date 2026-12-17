@@ -505,3 +505,65 @@ TEST(ClioConfigDefinitionParse, unexpectedFields)
     EXPECT_EQ(result->at(3).error, "Unknown key: unexpected_string");
     // NOLINTEND(bugprone-unchecked-optional-access)
 }
+
+struct ClioConfigCacheShareTest : testing::Test {
+    ClioConfigDefinition config = getClioConfig();
+};
+
+TEST_F(ClioConfigCacheShareTest, Defaults)
+{
+    EXPECT_EQ(config.get<std::string>("cache.share.mode"), "never");
+    EXPECT_FALSE(config.get<bool>("cache.share.require_ssl"));
+    EXPECT_FALSE(config.maybeValue<std::string>("cache.share.ip_address").has_value());
+    EXPECT_FALSE(config.maybeValue<std::string>("cache.share.ip_command").has_value());
+}
+
+TEST_F(ClioConfigCacheShareTest, ParseValidValues)
+{
+    auto const configJson = boost::json::parse(R"JSON({
+        "server": {"ip": "0.0.0.0", "port": 51233},
+        "cache": {
+            "share": {
+                "mode": "when_not_writing",
+                "ip_address": "2001:db8::1",
+                "ip_command": "echo 10.0.0.1",
+                "require_ssl": true
+            }
+        }
+    })JSON")
+                                .as_object();
+
+    auto const errors = config.parse(ConfigFileJson{configJson});
+    ASSERT_FALSE(errors.has_value());
+    EXPECT_EQ(config.get<std::string>("cache.share.mode"), "when_not_writing");
+    EXPECT_EQ(config.get<std::string>("cache.share.ip_address"), "2001:db8::1");
+    EXPECT_EQ(config.get<std::string>("cache.share.ip_command"), "echo 10.0.0.1");
+    EXPECT_TRUE(config.get<bool>("cache.share.require_ssl"));
+}
+
+TEST_F(ClioConfigCacheShareTest, ParseInvalidValues)
+{
+    auto const configJson = boost::json::parse(R"JSON({
+        "server": {"ip": "0.0.0.0", "port": 51233},
+        "cache": {
+            "share": {
+                "mode": "sometimes",
+                "ip_address": "example.com"
+            }
+        }
+    })JSON")
+                                .as_object();
+
+    auto errors = config.parse(ConfigFileJson{configJson});
+    ASSERT_TRUE(errors.has_value());
+    // NOLINTBEGIN(bugprone-unchecked-optional-access)
+    ASSERT_EQ(errors->size(), 2);
+    std::ranges::sort(*errors, [](auto const& lhs, auto const& rhs) {
+        return lhs.error < rhs.error;
+    });
+    EXPECT_EQ(
+        errors->at(0).error, "cache.share.ip_address Value is not a valid IPv4 or IPv6 address"
+    );
+    EXPECT_THAT(errors->at(1).error, testing::StartsWith("cache.share.mode"));
+    // NOLINTEND(bugprone-unchecked-optional-access)
+}

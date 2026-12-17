@@ -68,6 +68,24 @@ ValidIPConstraint::checkValueImpl(Value const& ip) const
 }
 
 std::optional<Error>
+IpAddressOnlyConstraint::checkTypeImpl(Value const& ip) const
+{
+    if (!std::holds_alternative<std::string>(ip))
+        return Error{"IP address value must be a string"};
+    return std::nullopt;
+}
+
+std::optional<Error>
+IpAddressOnlyConstraint::checkValueImpl(Value const& ip) const
+{
+    boost::system::error_code errorCode;
+    boost::asio::ip::make_address(std::get<std::string>(ip), errorCode);
+    if (errorCode.failed())
+        return Error{"Value is not a valid IPv4 or IPv6 address"};
+    return std::nullopt;
+}
+
+std::optional<Error>
 PositiveDouble::checkTypeImpl(Value const& num) const
 {
     if (!(std::holds_alternative<double>(num) || std::holds_alternative<int64_t>(num)))

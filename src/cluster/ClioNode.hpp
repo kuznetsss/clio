@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cluster/CacheSource.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
 
@@ -9,6 +10,7 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 
 namespace cluster {
 
@@ -56,6 +58,9 @@ struct ClioNode {
     bool etlStarted;               ///< Whether the ETL monitor has started on this node
     bool cacheIsFull;              ///< Whether the ledger cache is fully loaded on this node
     bool cacheIsCurrentlyLoading;  ///< Whether this node is currently loading the ledger cache
+    /// Where other nodes can load the ledger cache from; present only while the node advertises
+    /// itself as a cache source
+    std::optional<CacheSource> cacheSource = std::nullopt;
 
     /**
      * @brief Create a ClioNode from writer state and cache loading state.
@@ -88,7 +93,8 @@ tag_invoke(boost::json::value_from_tag, boost::json::value& jv, ClioNode const& 
  * @brief Convert a JSON object to a ClioNode.
  *
  * Missing optional fields get backward compatible defaults. The UUID of the result is a fresh empty
- * UUID that the caller is expected to fill.
+ * UUID that the caller is expected to fill. A missing or malformed `cache_source` results in
+ * `cacheSource` being `std::nullopt` and never fails the conversion.
  *
  * @param jv The JSON value to convert
  * @return The converted ClioNode

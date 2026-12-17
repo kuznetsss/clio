@@ -33,13 +33,16 @@ target_sources(
         data/cassandra/RetryPolicyTests.cpp
         data/cassandra/SettingsProviderTests.cpp
         # Cluster
+        cluster/AdvertisedIpTests.cpp
         cluster/BackendTests.cpp
         cluster/CacheLoaderDeciderTests.cpp
+        cluster/CacheSourceTests.cpp
         cluster/ClioNodeTests.cpp
         cluster/ClusterCommunicationServiceTests.cpp
         cluster/FallbackRecoveryTimerTests.cpp
         cluster/MetricsTests.cpp
         cluster/RepeatedTaskTests.cpp
+        cluster/ShellCommandTests.cpp
         cluster/WriterDeciderTests.cpp
         # ETL
         etl/AmendmentBlockHandlerTests.cpp

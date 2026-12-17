@@ -56,6 +56,15 @@ static constexpr std::array<std::string_view, 3> kLoadCacheMode = {
 };
 
 /**
+ * @brief specific values that are accepted for cache sharing mode in config.
+ */
+static constexpr std::array<std::string_view, 3> kCacheShareMode = {
+    "never",
+    "always",
+    "when_not_writing",
+};
+
+/**
  * @brief specific values that are accepted for database type in config.
  */
 static constexpr std::array<std::string_view, 1> kDatabaseType = {"cassandra"};
@@ -242,6 +251,46 @@ private:
     print(std::ostream& stream) const override
     {
         stream << "The value must be a valid IP address.";
+    }
+};
+
+/**
+ * @brief A constraint to ensure the value is a valid IPv4 or IPv6 address.
+ *
+ * Unlike ValidIPConstraint, hostnames are rejected.
+ */
+class IpAddressOnlyConstraint final : public Constraint {
+public:
+    constexpr ~IpAddressOnlyConstraint() noexcept override = default;
+
+private:
+    /**
+     * @brief Check if the type of the value is correct for this specific constraint.
+     *
+     * @param ip The type to be checked
+     * @return An Error object if the constraint is not met, nullopt otherwise
+     */
+    [[nodiscard]] std::optional<Error>
+    checkTypeImpl(Value const& ip) const override;
+
+    /**
+     * @brief Check if the value is a valid IPv4 or IPv6 address.
+     *
+     * @param ip The value to be checked
+     * @return An Error object if the constraint is not met, nullopt otherwise
+     */
+    [[nodiscard]] std::optional<Error>
+    checkValueImpl(Value const& ip) const override;
+
+    /**
+     * @brief Prints to the output stream for this specific constraint.
+     *
+     * @param stream The output stream
+     */
+    void
+    print(std::ostream& stream) const override
+    {
+        stream << "The value must be a valid IPv4 or IPv6 address (hostnames are not allowed).";
     }
 };
 
@@ -463,6 +512,10 @@ private:
 
 static constinit PortConstraint gValidatePort{};   ///< Validates a network port number
 static constinit ValidIPConstraint gValidateIp{};  ///< Validates an IP address or hostname
+/**
+ * @brief Validates an IPv4 or IPv6 address; hostnames are rejected
+ */
+static constinit IpAddressOnlyConstraint gValidateIpAddressOnly{};
 
 /**
  * @brief Validates a log channel name
@@ -480,6 +533,10 @@ static constinit OneOf gValidateCassandraName{"database.type", kDatabaseType};
  * @brief Validates the cache load mode
  */
 static constinit OneOf gValidateLoadMode{"cache.load", kLoadCacheMode};
+/**
+ * @brief Validates the cache sharing mode
+ */
+static constinit OneOf gValidateCacheShareMode{"cache.share.mode", kCacheShareMode};
 /**
  * @brief Validates the log tag style
  */

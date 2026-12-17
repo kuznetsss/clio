@@ -514,6 +514,18 @@ getClioConfig()
             {"cache.file.path", ConfigValue{ConfigType::String}.optional()},
             {"cache.file.max_sequence_age", ConfigValue{ConfigType::Integer}.defaultValue(5000)},
             {"cache.file.async_save", ConfigValue{ConfigType::Boolean}.defaultValue(false)},
+            {
+                "cache.share.mode",
+                ConfigValue{ConfigType::String}.defaultValue("never").withConstraint(
+                    gValidateCacheShareMode
+                ),
+            },
+            {
+                "cache.share.ip_address",
+                ConfigValue{ConfigType::String}.optional().withConstraint(gValidateIpAddressOnly),
+            },
+            {"cache.share.ip_command", ConfigValue{ConfigType::String}.optional()},
+            {"cache.share.require_ssl", ConfigValue{ConfigType::Boolean}.defaultValue(false)},
 
             {
                 "log.channels.[].channel",

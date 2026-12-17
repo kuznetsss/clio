@@ -489,6 +489,38 @@ This document provides a list of all available Clio configuration properties in 
 - **Constraints**: None
 - **Description**: When false, Clio waits for cache saving to finish before shutting down. When true, cache saving runs in parallel with other shutdown operations.
 
+### cache.share.mode
+
+- **Required**: True
+- **Type**: string
+- **Default value**: `never`
+- **Constraints**: The value must be one of the following: `never`, `always`, `when_not_writing`.
+- **Description**: Whether this node advertises itself to other nodes in the cluster as a source to load the ledger cache from. The node is advertised only while its cache is full. `never` (default): never advertise. `always`: always advertise. `when_not_writing`: advertise only while this node is not the ETL writer. When not `never`, exactly one of `cache.share.ip_address` or `cache.share.ip_command` must be set.
+
+### cache.share.ip_address
+
+- **Required**: False
+- **Type**: string
+- **Default value**: None
+- **Constraints**: The value must be a valid IPv4 or IPv6 address (hostnames are not allowed).
+- **Description**: The IP address (IPv4 or IPv6; hostnames are not allowed) to advertise to other nodes as the address to load the cache from. The port is `server.port`. Can't be set together with `cache.share.ip_command`.
+
+### cache.share.ip_command
+
+- **Required**: False
+- **Type**: string
+- **Default value**: None
+- **Constraints**: None
+- **Description**: A shell command that prints the IP address to advertise to other nodes as the address to load the cache from. It runs once at startup via `/bin/sh -c` with a 5 second timeout. Its output, with surrounding whitespace trimmed, must be exactly an IPv4 or IPv6 address. A command failure, a timeout or an invalid output stops Clio at startup. Can't be set together with `cache.share.ip_address`.
+
+### cache.share.require_ssl
+
+- **Required**: True
+- **Type**: boolean
+- **Default value**: `False`
+- **Constraints**: None
+- **Description**: If true, other nodes must load the cache from this node over SSL/TLS and plain connections are refused. Requires `ssl_cert_file` and `ssl_key_file` to be set.
+
 ### log.channels.[].channel
 
 - **Required**: False
