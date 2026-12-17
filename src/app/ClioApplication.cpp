@@ -5,6 +5,7 @@
 #include "cluster/ClusterCommunicationService.hpp"
 #include "data/AmendmentCenter.hpp"
 #include "data/BackendFactory.hpp"
+#include "data/cache/CacheSharingHandler.hpp"
 #include "data/cache/LedgerCache.hpp"
 #include "data/cache/LedgerCacheSaver.hpp"
 #include "etl/ETLService.hpp"
@@ -30,6 +31,7 @@
 #include "web/dosguard/IntervalSweepHandler.hpp"
 #include "web/dosguard/Weights.hpp"
 #include "web/dosguard/WhitelistHandler.hpp"
+#include "web/ng/CacheSharingServerHandler.hpp"
 #include "web/ng/RPCServerHandler.hpp"
 #include "web/ng/Server.hpp"
 
@@ -126,6 +128,9 @@ ClioApplication::run(bool const useNgWebServer)
     }
     auto clusterCommunicationService = std::move(clusterMakeResult->service);
     auto cacheLoadingState = std::move(clusterMakeResult->cacheLoadingState);
+    auto const cacheSharingHandler = std::make_shared<data::cache::CacheSharingHandler const>(
+        std::move(clusterMakeResult->cacheSharingState), cache
+    );
     clusterCommunicationService->run();
 
     auto const amendmentCenter = std::make_shared<data::AmendmentCenter const>(backend);
@@ -205,6 +210,9 @@ ClioApplication::run(bool const useNgWebServer)
         httpServer->onGet("/metrics", MetricsHandler{adminVerifier, workQueue});
         httpServer->onGet("/health", HealthCheckHandler{});
         httpServer->onGet("/cache_state", CacheStateHandler{cache});
+        httpServer->onGet(
+            "/v2/cache", web::ng::CacheSharingServerHandler{cacheSharingHandler, workQueue}
+        );
         auto requestHandler = RequestHandler{adminVerifier, handler};
         httpServer->onPost("/", requestHandler);
         httpServer->onWs(std::move(requestHandler));

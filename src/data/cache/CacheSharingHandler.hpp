@@ -1,5 +1,6 @@
 #pragma once
 
+#include "data/cache/CacheSharingHandlerInterface.hpp"
 #include "data/cache/CacheSharingPolicyInterface.hpp"
 #include "data/cache/LedgerCacheInterface.hpp"
 
@@ -29,17 +30,7 @@ namespace data::cache {
  *
  * @note Thread safe: the methods are const and both the policy and the cache are thread safe.
  */
-class CacheSharingHandler {
-public:
-    /**
-     * @brief Why a request for the cache can't be served.
-     */
-    enum class Error {
-        BadToken,     ///< The token presented by the requesting node is not valid
-        Unavailable,  ///< This node can't share its cache at the moment
-    };
-
-private:
+class CacheSharingHandler : public CacheSharingHandlerInterface {
     std::shared_ptr<CacheSharingPolicyInterface const> policy_;
     std::reference_wrapper<LedgerCacheInterface const> cache_;
 
@@ -66,7 +57,7 @@ public:
      * @return Nothing on success; Error::BadToken if the token is not valid
      */
     [[nodiscard]] std::expected<void, Error>
-    authorize(std::string_view token) const;
+    authorize(std::string_view token) const override;
 
     /**
      * @brief Copy a chunk of the cache out and encode it as a network message.
@@ -81,7 +72,7 @@ public:
      * or the cache can't be served
      */
     [[nodiscard]] std::expected<std::string, Error>
-    makeChunk(std::optional<xrpl::uint256> const& after) const;
+    makeChunk(std::optional<xrpl::uint256> const& after) const override;
 };
 
 }  // namespace data::cache

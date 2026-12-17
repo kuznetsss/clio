@@ -4,10 +4,12 @@ target_sources(
     clio_web
     PRIVATE
         AdminVerificationStrategy.cpp
+        CacheSharingRequest.cpp
         dosguard/DOSGuard.cpp
         dosguard/IntervalSweepHandler.cpp
         dosguard/Weights.cpp
         dosguard/WhitelistHandler.cpp
+        ng/CacheSharingServerHandler.cpp
         ng/Connection.cpp
         ng/impl/ErrorHandling.cpp
         ng/impl/ConnectionHandler.cpp
@@ -21,4 +23,4 @@ target_sources(
         SubscriptionContext.cpp
 )
 
-target_link_libraries(clio_web PUBLIC clio_util rpcspec::rpcspec)
+target_link_libraries(clio_web PUBLIC clio_util clio_rpc rpcspec::rpcspec)

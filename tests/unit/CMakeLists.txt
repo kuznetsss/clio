@@ -215,12 +215,14 @@ target_sources(
         util/WithTimeout.cpp
         # Webserver
         web/AdminVerificationTests.cpp
+        web/CacheSharingRequestTests.cpp
         web/dosguard/DOSGuardTests.cpp
         web/dosguard/IntervalSweepHandlerTests.cpp
         web/dosguard/WeightsTests.cpp
         web/dosguard/WhitelistHandlerTests.cpp
         web/impl/ErrorHandlingTests.cpp
         web/LoadWarningTests.cpp
+        web/ng/CacheSharingServerHandlerTests.cpp
         web/ng/ResponseTests.cpp
         web/ng/RequestTests.cpp
         web/ng/RPCServerHandlerTests.cpp
