@@ -118,6 +118,15 @@ TEST_F(WriterStateTest, IsCacheFullReturnsCacheValue)
     EXPECT_TRUE(writerState.isCacheFull());
 }
 
+TEST_F(WriterStateTest, IsCacheDisabledReturnsCacheValue)
+{
+    EXPECT_CALL(cache, isDisabled()).WillOnce(Return(false));
+    EXPECT_FALSE(writerState.isCacheDisabled());
+
+    EXPECT_CALL(cache, isDisabled()).WillOnce(Return(true));
+    EXPECT_TRUE(writerState.isCacheDisabled());
+}
+
 TEST_F(WriterStateTest, CloneCreatesNewInstanceWithSameSystemState)
 {
     systemState->isWriting = true;

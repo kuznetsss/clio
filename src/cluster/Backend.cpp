@@ -26,7 +26,7 @@ namespace cluster {
 Backend::Backend(
     boost::asio::thread_pool& ctx,
     std::shared_ptr<data::BackendInterface> backend,
-    std::unique_ptr<etl::WriterStateInterface const> writerState,
+    std::unique_ptr<etl::WriterStateViewInterface const> writerState,
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval

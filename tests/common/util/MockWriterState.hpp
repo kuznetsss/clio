@@ -17,6 +17,7 @@ struct MockWriterStateBase : public etl::WriterStateInterface {
     MOCK_METHOD(void, setFallbackRecovery, (bool), (override));
     MOCK_METHOD(bool, isEtlStarted, (), (const, override));
     MOCK_METHOD(bool, isCacheFull, (), (const, override));
+    MOCK_METHOD(bool, isCacheDisabled, (), (const, override));
     MOCK_METHOD(std::unique_ptr<etl::WriterStateInterface>, clone, (), (const, override));
 };
 

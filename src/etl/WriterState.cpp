@@ -86,6 +86,12 @@ WriterState::isCacheFull() const
     return cache_.get().isFull();
 }
 
+bool
+WriterState::isCacheDisabled() const
+{
+    return cache_.get().isDisabled();
+}
+
 std::unique_ptr<WriterStateInterface>
 WriterState::clone() const
 {

@@ -51,7 +51,7 @@ private:
     util::Logger log_{"ClusterCommunication"};
 
     std::shared_ptr<data::BackendInterface> backend_;
-    std::unique_ptr<etl::WriterStateInterface const> writerState_;
+    std::unique_ptr<etl::WriterStateViewInterface const> writerState_;
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState_;
 
     impl::RepeatedTask<boost::asio::thread_pool> readerTask_;
@@ -67,7 +67,7 @@ public:
      *
      * @param ctx The execution context for asynchronous operations
      * @param backend Interface to the backend database
-     * @param writerState State indicating whether this node is writing to the database
+     * @param writerState Read-only view of the writer state, used to report this node's state
      * @param cacheLoadingState State controlling whether this node is allowed to load the cache
      * @param readInterval How often to read cluster state from the backend
      * @param writeInterval How often to write this node's state to the backend
@@ -75,7 +75,7 @@ public:
     Backend(
         boost::asio::thread_pool& ctx,
         std::shared_ptr<data::BackendInterface> backend,
-        std::unique_ptr<etl::WriterStateInterface const> writerState,
+        std::unique_ptr<etl::WriterStateViewInterface const> writerState,
         std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
         std::chrono::steady_clock::duration readInterval,
         std::chrono::steady_clock::duration writeInterval

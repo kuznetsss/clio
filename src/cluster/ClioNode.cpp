@@ -39,7 +39,7 @@ struct JsonFields {
 ClioNode
 ClioNode::from(
     ClioNode::Uuid uuid,
-    etl::WriterStateInterface const& writerState,
+    etl::WriterStateViewInterface const& writerState,
     data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
 )
 {

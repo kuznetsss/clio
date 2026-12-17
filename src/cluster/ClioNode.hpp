@@ -66,14 +66,14 @@ struct ClioNode {
      * @brief Create a ClioNode from writer state and cache loading state.
      *
      * @param uuid The UUID of the node
-     * @param writerState The writer state to determine the node's database role
+     * @param writerState Read-only view of the writer state to determine the node's database role
      * @param cacheLoadingState The cache loading state to determine if cache is being loaded
      * @return A ClioNode with the current time and role derived from writerState
      */
     static ClioNode
     from(
         Uuid uuid,
-        etl::WriterStateInterface const& writerState,
+        etl::WriterStateViewInterface const& writerState,
         data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
     );
 };

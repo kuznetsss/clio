@@ -12,15 +12,15 @@
 namespace etl {
 
 /**
- * @brief Interface for managing writer state in the ETL subsystem.
+ * @brief Read-only view of the writer state in the ETL subsystem.
  *
- * This interface provides methods to query and control whether the ETL process
- * is actively writing to the database. Implementations should coordinate with
- * the ETL system state to manage write responsibilities.
+ * This is the read-only part of @ref WriterStateInterface. It provides only queries of the
+ * current state and no way to change it. Unlike @ref WriterStateInterface it has no @c clone(),
+ * so holding a const view does not allow obtaining a mutable writer state.
  */
-class WriterStateInterface {
+class WriterStateViewInterface {
 public:
-    virtual ~WriterStateInterface() = default;
+    virtual ~WriterStateViewInterface() = default;
 
     /**
      * @brief Check if the ETL process is in strict read-only mode.
@@ -35,24 +35,6 @@ public:
      */
     [[nodiscard]] virtual bool
     isWriting() const = 0;
-
-    /**
-     * @brief Request to start writing to the database.
-     *
-     * This method signals that the process should take over writing responsibilities.
-     * The actual transition to writing state may not be immediate.
-     */
-    virtual void
-    startWriting() = 0;
-
-    /**
-     * @brief Request to stop writing to the database.
-     *
-     * This method signals that the process should give up writing responsibilities.
-     * The actual transition from writing state may not be immediate.
-     */
-    virtual void
-    giveUpWriting() = 0;
 
     /**
      * @brief Check if the cluster is using the fallback writer decision mechanism.
@@ -74,6 +56,58 @@ public:
      */
     [[nodiscard]] virtual bool
     isFallbackRecovery() const = 0;
+
+    /**
+     * @brief Whether the ETL monitor has started and the node is ready to become a writer.
+     *
+     * @return true if ETL has started the monitor loop, false otherwise.
+     */
+    [[nodiscard]] virtual bool
+    isEtlStarted() const = 0;
+
+    /**
+     * @brief Whether the ledger cache is fully loaded.
+     *
+     * @return true if the cache is full, false otherwise.
+     */
+    [[nodiscard]] virtual bool
+    isCacheFull() const = 0;
+
+    /**
+     * @brief Whether the ledger cache is disabled (e.g. because corruption was detected).
+     *
+     * @return true if the cache is disabled, false otherwise.
+     */
+    [[nodiscard]] virtual bool
+    isCacheDisabled() const = 0;
+};
+
+/**
+ * @brief Interface for managing writer state in the ETL subsystem.
+ *
+ * This interface provides methods to query and control whether the ETL process
+ * is actively writing to the database. Implementations should coordinate with
+ * the ETL system state to manage write responsibilities.
+ */
+class WriterStateInterface : public WriterStateViewInterface {
+public:
+    /**
+     * @brief Request to start writing to the database.
+     *
+     * This method signals that the process should take over writing responsibilities.
+     * The actual transition to writing state may not be immediate.
+     */
+    virtual void
+    startWriting() = 0;
+
+    /**
+     * @brief Request to stop writing to the database.
+     *
+     * This method signals that the process should give up writing responsibilities.
+     * The actual transition from writing state may not be immediate.
+     */
+    virtual void
+    giveUpWriting() = 0;
 
     /**
      * @brief Set or clear the fallback recovery flag.
@@ -105,22 +139,6 @@ public:
      */
     virtual void
     setWriterDecidingFallback() = 0;
-
-    /**
-     * @brief Whether the ETL monitor has started and the node is ready to become a writer.
-     *
-     * @return true if ETL has started the monitor loop, false otherwise.
-     */
-    [[nodiscard]] virtual bool
-    isEtlStarted() const = 0;
-
-    /**
-     * @brief Whether the ledger cache is fully loaded.
-     *
-     * @return true if the cache is full, false otherwise.
-     */
-    [[nodiscard]] virtual bool
-    isCacheFull() const = 0;
 
     /**
      * @brief Create a clone of this writer state.
@@ -220,7 +238,7 @@ public:
     isFallback() const override;
 
     /**
-     * @copydoc WriterStateInterface::isFallbackRecovery
+     * @copydoc WriterStateViewInterface::isFallbackRecovery
      */
     [[nodiscard]] bool
     isFallbackRecovery() const override;
@@ -232,16 +250,22 @@ public:
     setFallbackRecovery(bool newValue) override;
 
     /**
-     * @copydoc WriterStateInterface::isEtlStarted
+     * @copydoc WriterStateViewInterface::isEtlStarted
      */
     [[nodiscard]] bool
     isEtlStarted() const override;
 
     /**
-     * @copydoc WriterStateInterface::isCacheFull
+     * @copydoc WriterStateViewInterface::isCacheFull
      */
     [[nodiscard]] bool
     isCacheFull() const override;
+
+    /**
+     * @copydoc WriterStateViewInterface::isCacheDisabled
+     */
+    [[nodiscard]] bool
+    isCacheDisabled() const override;
 
     /**
      * @brief Create a clone of this writer state.
