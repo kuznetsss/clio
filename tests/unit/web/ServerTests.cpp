@@ -40,6 +40,8 @@
 #include <test_data/SslCert.hpp>
 #include <xrpl/basics/base_uint.h>
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -505,7 +507,11 @@ TEST_F(WebServerTest, CacheSharingChunkIsNotCountedByDosGuard)
         .WillOnce(
             testing::Return(std::expected<void, data::cache::CacheSharingHandlerInterface::Error>{})
         );
-    EXPECT_CALL(*cacheSharingMock, makeChunk(std::optional{xrpl::uint256{0xFF}}))
+    auto const takenSlots = std::make_shared<std::atomic<std::size_t>>(0);
+    EXPECT_CALL(*cacheSharingMock, tryAcquireSlot()).WillOnce([takenSlots] {
+        return MockCacheSharingHandler::acquireTestSlot(takenSlots);
+    });
+    EXPECT_CALL(*cacheSharingMock, makeChunk(testing::_, std::optional{xrpl::uint256{0xFF}}))
         .WillOnce(testing::Return(chunk));
 
     auto const cache = MockLedgerCache();

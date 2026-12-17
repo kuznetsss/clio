@@ -525,6 +525,10 @@ getClioConfig()
                 ConfigValue{ConfigType::String}.optional().withConstraint(gValidateIpAddressOnly),
             },
             {"cache.share.ip_command", ConfigValue{ConfigType::String}.optional()},
+            {
+                "cache.share.max_concurrent_requests",
+                ConfigValue{ConfigType::Integer}.defaultValue(1).withConstraint(gValidateUint16),
+            },
 
             {
                 "log.channels.[].channel",

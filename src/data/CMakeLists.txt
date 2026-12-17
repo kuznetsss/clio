@@ -7,6 +7,7 @@ target_sources(
         BackendInterface.cpp
         LedgerHeaderCache.cpp
         cache/CacheSharingHandler.cpp
+        cache/CacheSharingSlot.cpp
         cache/LedgerCache.cpp
         cache/LedgerCacheLoadingState.cpp
         cache/LedgerCacheSaver.cpp

@@ -103,7 +103,9 @@ makeCacheErrorResponse(
  * @brief Make the error response for an error of the transport-agnostic cache sharing logic.
  *
  * - Error::BadToken: 401 Unauthorized;
- * - Error::Unavailable: 503 Service Unavailable with the body "Cache is not available".
+ * - Error::Unavailable: 503 Service Unavailable with the body "Cache is not available";
+ * - Error::Busy: 503 Service Unavailable with the body "Server is too busy", made by
+ *   @ref makeCacheBusyResponse.
  *
  * @param error The error
  * @param httpVersion The HTTP version of the request
@@ -118,7 +120,8 @@ makeCacheErrorResponse(
 );
 
 /**
- * @brief Make the response for a request for the cache that the work queue rejected.
+ * @brief Make the response for a request for the cache that can't be served because the server is
+ * busy: all slots for in-flight requests are taken or the work queue rejected the job.
  *
  * @param httpVersion The HTTP version of the request
  * @param keepAlive Whether the request asked to keep the connection alive

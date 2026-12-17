@@ -162,6 +162,8 @@ makeCacheErrorResponse(CacheSharingError error, unsigned int httpVersion, bool k
             return makeCacheErrorResponse(
                 http::status::service_unavailable, httpVersion, keepAlive, "Cache is not available"
             );
+        case CacheSharingError::Busy:
+            return makeCacheBusyResponse(httpVersion, keepAlive);
     }
     std::unreachable();
 }

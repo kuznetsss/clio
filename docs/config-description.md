@@ -513,6 +513,14 @@ This document provides a list of all available Clio configuration properties in 
 - **Constraints**: None
 - **Description**: A shell command that prints the IP address to advertise to other nodes as the address to load the cache from. It runs once at startup via `/bin/sh -c` with a 5 second timeout. Its output, with surrounding whitespace trimmed, must be exactly an IPv4 or IPv6 address. A command failure, a timeout or an invalid output stops Clio at startup. Can't be set together with `cache.share.ip_address`.
 
+### cache.share.max_concurrent_requests
+
+- **Required**: True
+- **Type**: int
+- **Default value**: `1`
+- **Constraints**: The minimum value is `1`. The maximum value is `65535`.
+- **Description**: The maximum number of requests for the ledger cache from other nodes that this node serves at the same time, counting the ones waiting in the work queue. The limit is shared by all requesting nodes, including whitelisted ones. Requests above the limit get 503 Service Unavailable.
+
 ### log.channels.[].channel
 
 - **Required**: False

@@ -23,6 +23,8 @@
 #include <gtest/gtest.h>
 #include <xrpl/basics/base_uint.h>
 
+#include <atomic>
+#include <cstddef>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -58,6 +60,18 @@ struct CacheSharingServerHandlerTestBase : util::prometheus::WithPrometheus, Syn
     }};
     StrictMockConnection connection{"some ip", boost::beast::flat_buffer{}, tagFactory};
     std::shared_ptr<MockCacheSharingHandler> handler = std::make_shared<MockCacheSharingHandler>();
+    std::shared_ptr<std::atomic<std::size_t>> takenSlots =
+        std::make_shared<std::atomic<std::size_t>>(0);
+
+    void
+    expectAuthorizedWithSlot()
+    {
+        EXPECT_CALL(*handler, authorize(kToken))
+            .WillOnce(Return(std::expected<void, CacheSharingError>{}));
+        EXPECT_CALL(*handler, tryAcquireSlot()).WillOnce([this] {
+            return MockCacheSharingHandler::acquireTestSlot(takenSlots);
+        });
+    }
 
     [[nodiscard]] http::response<http::string_body>
     call(CacheSharingServerHandler& serverHandler, Request const& request)
@@ -137,24 +151,52 @@ TEST_F(CacheSharingServerHandlerTest, MalformedQueryIsBadRequest)
     expectError(response, http::status::bad_request);
 }
 
-TEST_F(CacheSharingServerHandlerTest, UnavailableIsServiceUnavailable)
+TEST_F(CacheSharingServerHandlerTest, AllSlotsTakenIsServiceUnavailable)
 {
     EXPECT_CALL(*handler, authorize(kToken))
         .WillOnce(Return(std::expected<void, CacheSharingError>{}));
-    EXPECT_CALL(*handler, makeChunk(std::optional<xrpl::uint256>{}))
+    EXPECT_CALL(*handler, tryAcquireSlot())
+        .WillOnce(Return(std::unexpected{CacheSharingError::Busy}));
+
+    auto const response = call(makeRequest("/v2/cache", kAuthorization));
+
+    expectError(response, http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Server is too busy");
+}
+
+TEST_F(CacheSharingServerHandlerTest, SlotIsHeldUntilJobEnds)
+{
+    expectAuthorizedWithSlot();
+    EXPECT_CALL(*handler, makeChunk(testing::_, std::optional<xrpl::uint256>{})).WillOnce([this] {
+        EXPECT_EQ(*takenSlots, 1);
+        return std::string{"some chunk"};
+    });
+
+    auto const response = call(makeRequest("/v2/cache", kAuthorization));
+
+    EXPECT_EQ(response.result(), http::status::ok);
+    EXPECT_EQ(*takenSlots, 0);
+}
+
+TEST_F(CacheSharingServerHandlerTest, UnavailableIsServiceUnavailable)
+{
+    expectAuthorizedWithSlot();
+    EXPECT_CALL(*handler, makeChunk(testing::_, std::optional<xrpl::uint256>{}))
         .WillOnce(Return(std::unexpected{CacheSharingError::Unavailable}));
 
     auto const response = call(makeRequest("/v2/cache", kAuthorization));
 
     expectError(response, http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Cache is not available");
+    EXPECT_EQ(*takenSlots, 0);
 }
 
 TEST_F(CacheSharingServerHandlerTest, ChunkFromBeginning)
 {
     std::string const chunk{"\x00\x01\xFF binary\r\n", 12};
-    EXPECT_CALL(*handler, authorize(kToken))
-        .WillOnce(Return(std::expected<void, CacheSharingError>{}));
-    EXPECT_CALL(*handler, makeChunk(std::optional<xrpl::uint256>{})).WillOnce(Return(chunk));
+    expectAuthorizedWithSlot();
+    EXPECT_CALL(*handler, makeChunk(testing::_, std::optional<xrpl::uint256>{}))
+        .WillOnce(Return(chunk));
 
     auto const response = call(makeRequest("/v2/cache", kAuthorization));
 
@@ -168,9 +210,9 @@ TEST_F(CacheSharingServerHandlerTest, ChunkFromBeginning)
 TEST_F(CacheSharingServerHandlerTest, ChunkAfterKey)
 {
     std::string const chunk = "some chunk";
-    EXPECT_CALL(*handler, authorize(kToken))
-        .WillOnce(Return(std::expected<void, CacheSharingError>{}));
-    EXPECT_CALL(*handler, makeChunk(std::optional{xrpl::uint256{0xFF}})).WillOnce(Return(chunk));
+    expectAuthorizedWithSlot();
+    EXPECT_CALL(*handler, makeChunk(testing::_, std::optional{xrpl::uint256{0xFF}}))
+        .WillOnce(Return(chunk));
 
     auto const response =
         call(makeRequest(std::string{"/v2/cache?from="} + kKeyHex, kAuthorization));
@@ -193,12 +235,13 @@ TEST_F(CacheSharingServerHandlerQueueFullTest, QueueFullIsServiceUnavailable)
 {
     // The queue doesn't process tasks, so this one keeps it full
     ASSERT_TRUE(workQueue.postCoro([](auto /* yield */) {}, /* isWhiteListed = */ true));
-    EXPECT_CALL(*handler, authorize(kToken))
-        .WillOnce(Return(std::expected<void, CacheSharingError>{}));
+    expectAuthorizedWithSlot();
 
     auto const response = call(serverHandler, makeRequest("/v2/cache", kAuthorization));
 
     expectError(response, http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Server is too busy");
+    EXPECT_EQ(*takenSlots, 0);
 }
 
 struct CacheSharingServerHandlerAssertTest : common::util::WithMockAssert,

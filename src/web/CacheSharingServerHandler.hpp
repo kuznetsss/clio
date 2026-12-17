@@ -1,6 +1,7 @@
 #pragma once
 
 #include "data/cache/CacheSharingHandlerInterface.hpp"
+#include "data/cache/CacheSharingSlot.hpp"
 #include "rpc/WorkQueue.hpp"
 #include "web/CacheSharingRequest.hpp"
 
@@ -28,7 +29,10 @@ namespace web {
  * - 401 Unauthorized if the @c Authorization header is missing or malformed or the token is not
  *   valid;
  * - 400 Bad Request if the query string is malformed;
- * - 503 Service Unavailable if the work queue rejects the job or this node can't share its cache;
+ * - 503 Service Unavailable if all slots for in-flight requests for the cache are taken, if the
+ *   work queue rejects the job or if this node can't share its cache. A request takes a slot once
+ *   the checks above pass and holds it until its job ends, including while the job is queued; the
+ *   slots are shared by all clients, including whitelisted ones;
  * - 200 OK with the message as the body and @c Content-Type: @c application/octet-stream.
  *
  * The token and the query string are checked on the calling thread. The chunk is made on the work
@@ -90,11 +94,25 @@ public:
             return;
         }
 
+        auto slot = handler_->tryAcquireSlot();
+        if (not slot.has_value()) {
+            session->sendHttpResponse(makeCacheErrorResponse(slot.error(), version, keepAlive));
+            return;
+        }
+
+        // The job owns the slot, so it is held until the job ends. The job must be copyable, hence
+        // the shared_ptr. If the queue rejects the job, the job is destroyed by the end of the
+        // postCoro statement and frees the slot before the busy response is sent.
         bool const postSuccessful = workQueue_.get().postCoro(
-            [handler = handler_, session, after = *after, version, keepAlive](
+            [handler = handler_,
+             session,
+             after = *after,
+             version,
+             keepAlive,
+             slot = std::make_shared<data::cache::CacheSharingSlot>(*std::move(slot))](
                 boost::asio::yield_context
             ) {
-                auto chunk = handler->makeChunk(after);
+                auto chunk = handler->makeChunk(*slot, after);
                 if (not chunk.has_value()) {
                     session->sendHttpResponse(
                         makeCacheErrorResponse(chunk.error(), version, keepAlive)

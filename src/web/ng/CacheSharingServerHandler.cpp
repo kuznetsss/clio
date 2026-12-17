@@ -62,16 +62,21 @@ CacheSharingServerHandler::operator()(
         return respond(checked.error());
     auto const& after = *checked;
 
+    // Held until the job ends: the handler returns only after the job is done or rejected
+    auto const slot = handler_->tryAcquireSlot();
+    if (not slot.has_value())
+        return respond(makeCacheErrorResponse(slot.error(), version, keepAlive));
+
     std::optional<std::expected<std::string, CacheSharingError>> chunk;
     util::CoroutineGroup coroutineGroup{yield, 1};
     auto const onTaskComplete = coroutineGroup.registerForeign(yield);
     ASSERT(onTaskComplete.has_value(), "Coroutine group can't be full");
 
     bool const postSuccessful = workQueue_.get().postCoro(
-        [this, &after, &chunk, &onTaskComplete = *onTaskComplete](  // NOLINT(bugprone-unchecked-optional-access)
+        [this, &slot = *slot, &after, &chunk, &onTaskComplete = *onTaskComplete](  // NOLINT(bugprone-unchecked-optional-access)
             boost::asio::yield_context
         ) mutable {
-            chunk = handler_->makeChunk(after);
+            chunk = handler_->makeChunk(slot, after);
             // notify the coroutine group that the foreign task is done
             onTaskComplete();
         },

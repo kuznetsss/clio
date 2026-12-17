@@ -431,6 +431,13 @@ This document provides a list of all available Clio configuration properties in 
                      "failure, a timeout or an invalid output stops Clio at startup. Can't be set "
                      "together with `cache.share.ip_address`.",
         },
+        KV{
+            .key = "cache.share.max_concurrent_requests",
+            .value = "The maximum number of requests for the ledger cache from other nodes that "
+                     "this node serves at the same time, counting the ones waiting in the work "
+                     "queue. The limit is shared by all requesting nodes, including whitelisted "
+                     "ones. Requests above the limit get 503 Service Unavailable.",
+        },
         KV{.key = "log.channels.[].channel", .value = "The name of the log channel."},
         KV{.key = "log.channels.[].level", .value = "The log level for the specific log channel."},
         KV{

@@ -130,7 +130,9 @@ ClioApplication::run(bool const useNgWebServer)
     auto clusterCommunicationService = std::move(clusterMakeResult->service);
     auto cacheLoadingState = std::move(clusterMakeResult->cacheLoadingState);
     auto const cacheSharingHandler = std::make_shared<data::cache::CacheSharingHandler const>(
-        std::move(clusterMakeResult->cacheSharingState), cache
+        std::move(clusterMakeResult->cacheSharingState),
+        cache,
+        config_.get<uint16_t>("cache.share.max_concurrent_requests")
     );
     clusterCommunicationService->run();
 
