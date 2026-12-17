@@ -3,6 +3,7 @@
 #include "data/cache/LedgerCacheInterface.hpp"
 #include "util/Taggable.hpp"
 #include "web/AdminVerificationStrategy.hpp"
+#include "web/CacheSharingServerHandler.hpp"
 #include "web/PlainWsSession.hpp"
 #include "web/ProxyIpResolver.hpp"
 #include "web/dosguard/DOSGuardInterface.hpp"
@@ -52,6 +53,7 @@ public:
      * @param dosGuard The denial of service guard to use
      * @param handler The server handler to use
      * @param cache The ledger cache to use
+     * @param cacheSharingHandler The handler serving the ledger cache to other Clio nodes
      * @param buffer Buffer with initial data received from the peer
      * @param maxWsSendingQueueSize The maximum size of the sending queue for websocket
      */
@@ -64,6 +66,7 @@ public:
         std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard,
         std::shared_ptr<HandlerType> const& handler,
         std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
+        std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler,
         boost::beast::flat_buffer buffer,
         std::uint32_t maxWsSendingQueueSize
     )
@@ -75,6 +78,7 @@ public:
               dosGuard,
               handler,
               cache,
+              std::move(cacheSharingHandler),
               std::move(buffer)
           )
         , stream_(std::move(socket))

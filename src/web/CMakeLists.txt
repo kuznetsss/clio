@@ -5,6 +5,7 @@ target_sources(
     PRIVATE
         AdminVerificationStrategy.cpp
         CacheSharingRequest.cpp
+        CacheSharingServerHandler.cpp
         dosguard/DOSGuard.cpp
         dosguard/IntervalSweepHandler.cpp
         dosguard/Weights.cpp

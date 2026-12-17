@@ -1,6 +1,8 @@
+#include "data/cache/CacheSharingHandlerInterface.hpp"
 #include "util/NameGenerator.hpp"
 #include "web/CacheSharingRequest.hpp"
 
+#include <boost/beast/http/field.hpp>
 #include <boost/beast/http/status.hpp>
 #include <gtest/gtest.h>
 #include <xrpl/basics/base_uint.h>
@@ -13,6 +15,7 @@
 
 using namespace web;
 namespace http = boost::beast::http;
+using CacheSharingError = data::cache::CacheSharingHandlerInterface::Error;
 
 struct CacheSharingRequestParseAuthorizationHeaderTestBundle {
     std::string testName;
@@ -318,4 +321,106 @@ TEST_P(CacheSharingRequestParseCacheRequestTargetTest, Parse)
         ASSERT_FALSE(result.has_value());
         EXPECT_EQ(result.error(), http::status::bad_request);
     }
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, DefaultBodyIsReasonPhrase)
+{
+    auto const response =
+        makeCacheErrorResponse(http::status::bad_request, 11, /* keepAlive = */ true);
+
+    EXPECT_EQ(response.result(), http::status::bad_request);
+    EXPECT_EQ(response.body(), "Bad Request");
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    EXPECT_EQ(response[http::field::content_length], "11");
+    EXPECT_TRUE(response[http::field::server].starts_with("clio-server-"));
+    EXPECT_EQ(response.count(http::field::www_authenticate), 0);
+    EXPECT_EQ(response.version(), 11);
+    EXPECT_TRUE(response.keep_alive());
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, CustomBody)
+{
+    auto const response = makeCacheErrorResponse(
+        http::status::service_unavailable, 11, /* keepAlive = */ true, "Some message"
+    );
+
+    EXPECT_EQ(response.result(), http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Some message");
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, UnauthorizedHasWwwAuthenticate)
+{
+    auto const response =
+        makeCacheErrorResponse(http::status::unauthorized, 11, /* keepAlive = */ true);
+
+    EXPECT_EQ(response.result(), http::status::unauthorized);
+    EXPECT_EQ(response.body(), "Unauthorized");
+    EXPECT_EQ(response[http::field::www_authenticate], "Bearer");
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, KeepsHttpVersionAndConnectionClose)
+{
+    auto const http10 = makeCacheErrorResponse(http::status::bad_request, 10, false);
+    EXPECT_EQ(http10.version(), 10);
+    EXPECT_FALSE(http10.keep_alive());
+
+    auto const http11 = makeCacheErrorResponse(http::status::bad_request, 11, false);
+    EXPECT_EQ(http11.version(), 11);
+    EXPECT_FALSE(http11.keep_alive());
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, BadToken)
+{
+    auto const response = makeCacheErrorResponse(CacheSharingError::BadToken, 11, true);
+
+    EXPECT_EQ(response.result(), http::status::unauthorized);
+    EXPECT_EQ(response.body(), "Unauthorized");
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    EXPECT_EQ(response[http::field::www_authenticate], "Bearer");
+}
+
+TEST(CacheSharingRequestMakeCacheErrorResponseTest, Unavailable)
+{
+    auto const response = makeCacheErrorResponse(CacheSharingError::Unavailable, 10, false);
+
+    EXPECT_EQ(response.result(), http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Cache is not available");
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    EXPECT_EQ(response.version(), 10);
+    EXPECT_FALSE(response.keep_alive());
+}
+
+TEST(CacheSharingRequestMakeCacheBusyResponseTest, ServerIsTooBusy)
+{
+    auto const response = makeCacheBusyResponse(11, true);
+
+    EXPECT_EQ(response.result(), http::status::service_unavailable);
+    EXPECT_EQ(response.body(), "Server is too busy");
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    EXPECT_EQ(response.version(), 11);
+    EXPECT_TRUE(response.keep_alive());
+}
+
+TEST(CacheSharingRequestMakeCacheChunkResponseTest, Chunk)
+{
+    std::string const chunk{"\x00\x01\xFF binary\r\n", 12};
+
+    auto const response = makeCacheChunkResponse(chunk, 11, true);
+
+    EXPECT_EQ(response.result(), http::status::ok);
+    EXPECT_EQ(response.body(), chunk);
+    EXPECT_EQ(response[http::field::content_type], "application/octet-stream");
+    EXPECT_EQ(response[http::field::content_length], "12");
+    EXPECT_TRUE(response[http::field::server].starts_with("clio-server-"));
+    EXPECT_EQ(response.version(), 11);
+    EXPECT_TRUE(response.keep_alive());
+}
+
+TEST(CacheSharingRequestMakeCacheChunkResponseTest, KeepsHttpVersionAndConnectionClose)
+{
+    auto const response = makeCacheChunkResponse("chunk", 10, false);
+
+    EXPECT_EQ(response.version(), 10);
+    EXPECT_FALSE(response.keep_alive());
 }

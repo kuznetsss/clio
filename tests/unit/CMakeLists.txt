@@ -216,6 +216,7 @@ target_sources(
         # Webserver
         web/AdminVerificationTests.cpp
         web/CacheSharingRequestTests.cpp
+        web/CacheSharingServerHandlerTests.cpp
         web/dosguard/DOSGuardTests.cpp
         web/dosguard/IntervalSweepHandlerTests.cpp
         web/dosguard/WeightsTests.cpp

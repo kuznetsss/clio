@@ -8,6 +8,7 @@
 #include "util/log/Logger.hpp"
 #include "util/prometheus/Http.hpp"
 #include "web/AdminVerificationStrategy.hpp"
+#include "web/CacheSharingServerHandler.hpp"
 #include "web/LoadWarning.hpp"
 #include "web/ProxyIpResolver.hpp"
 #include "web/SubscriptionContextInterface.hpp"
@@ -132,6 +133,7 @@ protected:
     std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard_;
     std::shared_ptr<HandlerType> const handler_;
     std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
+    std::shared_ptr<CacheSharingServerHandler const> const cacheSharingHandler_;
     util::Logger log_{"WebServer"};
     util::Logger perfLog_{"Performance"};
 
@@ -174,6 +176,7 @@ public:
         std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard,
         std::shared_ptr<HandlerType> handler,
         std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
+        std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler,
         boost::beast::flat_buffer buffer
     )
         : ConnectionBase(tagFactory, ip)
@@ -184,6 +187,7 @@ public:
         , dosGuard_(dosGuard)
         , handler_(std::move(handler))
         , cache_(cache)
+        , cacheSharingHandler_(std::move(cacheSharingHandler))
     {
         LOG(perfLog_.debug()) << tag() << "http session created";
         dosGuard_.get().increment(ip);
@@ -260,6 +264,11 @@ public:
             ));
         }
 
+        // Not counted by the DOS guard: the chunks are large and requested by other Clio nodes;
+        // requests without a valid token are rejected before any work is posted
+        if (CacheSharingServerHandler::shouldHandle(req_))
+            return cacheSharingHandler_->handle(req_, derived().shared_from_this());
+
         // Update isAdmin property of the connection
         ConnectionBase::isAdmin_ = adminVerification_->isAdmin(req_, clientIp_);
 
@@ -327,6 +336,20 @@ public:
             }
         }
         sender_(httpResponse(status, "application/json", std::move(msg)));
+    }
+
+    /**
+     * @brief Send a complete HTTP response as is.
+     *
+     * Like @ref send, it can be called from a work queue job. The next request is read once the
+     * response is written, unless the response has the "Connection: close" semantic.
+     *
+     * @param response The response to send
+     */
+    void
+    sendHttpResponse(http::response<http::string_body> response)
+    {
+        sender_(std::move(response));
     }
 
     SubscriptionContextPtr

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "data/cache/LedgerCacheInterface.hpp"
+#include "util/Assert.hpp"
 #include "util/Taggable.hpp"
 #include "util/log/Logger.hpp"
 #include "web/AdminVerificationStrategy.hpp"
+#include "web/CacheSharingServerHandler.hpp"
 #include "web/HttpSession.hpp"
 #include "web/ProxyIpResolver.hpp"
 #include "web/SslHttpSession.hpp"
@@ -72,6 +74,7 @@ class Detector
     std::reference_wrapper<dosguard::DOSGuardInterface> const dosGuard_;
     std::shared_ptr<HandlerType> const handler_;
     std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
+    std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler_;
     boost::beast::flat_buffer buffer_;
     std::shared_ptr<AdminVerificationStrategy> const adminVerification_;
     std::uint32_t maxWsSendingQueueSize_;
@@ -87,6 +90,7 @@ public:
      * @param dosGuard The denial of service guard to use
      * @param handler The server handler to use
      * @param cache The ledger cache to use
+     * @param cacheSharingHandler The handler serving the ledger cache to other Clio nodes
      * @param adminVerification The admin verification strategy to use
      * @param maxWsSendingQueueSize The maximum size of the sending queue for websocket
      * @param proxyIpResolver The client ip resolver if a request was forwarded by a proxy
@@ -98,6 +102,7 @@ public:
         std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard,
         std::shared_ptr<HandlerType> handler,
         std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
+        std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler,
         std::shared_ptr<AdminVerificationStrategy> adminVerification,
         std::uint32_t maxWsSendingQueueSize,
         std::shared_ptr<ProxyIpResolver> proxyIpResolver
@@ -108,6 +113,7 @@ public:
         , dosGuard_(dosGuard)
         , handler_(std::move(handler))
         , cache_(cache)
+        , cacheSharingHandler_(std::move(cacheSharingHandler))
         , adminVerification_(std::move(adminVerification))
         , maxWsSendingQueueSize_(maxWsSendingQueueSize)
         , proxyIpResolver_(std::move(proxyIpResolver))
@@ -176,6 +182,7 @@ public:
                 dosGuard_,
                 handler_,
                 cache_,
+                cacheSharingHandler_,
                 std::move(buffer_),
                 maxWsSendingQueueSize_
             )
@@ -192,6 +199,7 @@ public:
             dosGuard_,
             handler_,
             cache_,
+            cacheSharingHandler_,
             std::move(buffer_),
             maxWsSendingQueueSize_
         )
@@ -226,6 +234,7 @@ class Server
     std::reference_wrapper<dosguard::DOSGuardInterface> dosGuard_;
     std::shared_ptr<HandlerType> handler_;
     std::reference_wrapper<data::cache::LedgerCacheInterface const> cache_;
+    std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler_;
     tcp::acceptor acceptor_;
     std::shared_ptr<AdminVerificationStrategy> adminVerification_;
     std::uint32_t maxWsSendingQueueSize_;
@@ -243,6 +252,7 @@ public:
      * @param dosGuard The denial of service guard to use
      * @param handler The server handler to use
      * @param cache The ledger cache to use
+     * @param cacheSharingHandler The handler serving the ledger cache to other Clio nodes; not null
      * @param adminVerification The admin verification strategy to use
      * @param maxWsSendingQueueSize The maximum size of the sending queue for websocket
      * @param proxyIpResolver The client ip resolver if a request was forwarded by a proxy
@@ -255,6 +265,7 @@ public:
         dosguard::DOSGuardInterface& dosGuard,
         std::shared_ptr<HandlerType> handler,
         std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
+        std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler,
         std::shared_ptr<AdminVerificationStrategy> adminVerification,
         std::uint32_t maxWsSendingQueueSize,
         ProxyIpResolver proxyIpResolver
@@ -265,11 +276,14 @@ public:
         , dosGuard_(std::ref(dosGuard))
         , handler_(std::move(handler))
         , cache_(cache)
+        , cacheSharingHandler_(std::move(cacheSharingHandler))
         , acceptor_(boost::asio::make_strand(ioc))
         , adminVerification_(std::move(adminVerification))
         , maxWsSendingQueueSize_(maxWsSendingQueueSize)
         , proxyIpResolver_(std::make_shared<ProxyIpResolver>(std::move(proxyIpResolver)))
     {
+        ASSERT(cacheSharingHandler_ != nullptr, "Cache sharing handler must not be null");
+
         boost::beast::error_code ec;
 
         acceptor_.open(endpoint.protocol(), ec);
@@ -354,6 +368,7 @@ private:
                 dosGuard_,
                 handler_,
                 cache_,
+                cacheSharingHandler_,
                 adminVerification_,
                 maxWsSendingQueueSize_,
                 proxyIpResolver_
@@ -382,6 +397,7 @@ using HttpServer = Server<HttpSession, SslHttpSession, HandlerType>;
  * @param dosGuard The dos guard to protect the server
  * @param handler The handler to process the request
  * @param cache The ledger cache to use
+ * @param cacheSharingHandler The handler serving the ledger cache to other Clio nodes; not null
  * @return The server instance
  */
 template <typename HandlerType>
@@ -391,7 +407,8 @@ makeHttpServer(
     boost::asio::io_context& ioc,
     dosguard::DOSGuardInterface& dosGuard,
     std::shared_ptr<HandlerType> const& handler,
-    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache
+    std::reference_wrapper<data::cache::LedgerCacheInterface const> cache,
+    std::shared_ptr<CacheSharingServerHandler const> cacheSharingHandler
 )
 {
     static util::Logger const log{"WebServer"};  // NOLINT(readability-identifier-naming)
@@ -431,6 +448,7 @@ makeHttpServer(
         dosGuard,
         handler,
         cache,
+        std::move(cacheSharingHandler),
         std::move(expectedAdminVerification).value(),
         maxWsSendingQueueSize,
         std::move(proxyIpResolver)

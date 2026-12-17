@@ -11,16 +11,13 @@
 #include "web/ng/Response.hpp"
 
 #include <boost/asio/spawn.hpp>
-#include <boost/beast/http/field.hpp>
 #include <boost/beast/http/message.hpp>
-#include <boost/beast/http/status.hpp>
 
 #include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace http = boost::beast::http;
@@ -30,62 +27,6 @@ namespace web::ng {
 namespace {
 
 using CacheSharingError = data::cache::CacheSharingHandlerInterface::Error;
-
-constexpr std::string_view kTextPlain = "text/plain";
-constexpr std::string_view kOctetStream = "application/octet-stream";
-
-[[nodiscard]] http::response<http::string_body>
-makeHttpResponse(
-    http::status status,
-    std::string body,
-    std::string_view contentType,
-    Request const& request
-)
-{
-    auto const maybeHttpRequest = request.asHttpRequest();
-    ASSERT(maybeHttpRequest.has_value(), "Got not a http request in Get");
-
-    http::response<http::string_body> response{
-        status,
-        maybeHttpRequest->get().version(),  // NOLINT(bugprone-unchecked-optional-access)
-        std::move(body)
-    };
-    response.set(http::field::content_type, contentType);
-    return response;
-}
-
-/**
- * @brief Make a plain-text error response; a 401 also gets @c WWW-Authenticate: @c Bearer.
- *
- * @param status The status of the response
- * @param request The request to respond to
- * @param message The body; the reason phrase of @p status if empty
- * @return The response
- */
-[[nodiscard]] Response
-makeErrorResponse(http::status status, Request const& request, std::string_view message = {})
-{
-    auto const reason = http::obsolete_reason(status);
-    auto body = message.empty() ? std::string{reason.data(), reason.size()} : std::string{message};
-    auto response = makeHttpResponse(status, std::move(body), kTextPlain, request);
-    if (status == http::status::unauthorized)
-        response.set(http::field::www_authenticate, "Bearer");
-    return Response{std::move(response), request};
-}
-
-[[nodiscard]] Response
-makeErrorResponse(CacheSharingError error, Request const& request)
-{
-    switch (error) {
-        case CacheSharingError::BadToken:
-            return makeErrorResponse(http::status::unauthorized, request);
-        case CacheSharingError::Unavailable:
-            return makeErrorResponse(
-                http::status::service_unavailable, request, "Cache is not available"
-            );
-    }
-    std::unreachable();
-}
 
 }  // namespace
 
@@ -106,24 +47,20 @@ CacheSharingServerHandler::operator()(
     boost::asio::yield_context yield
 )
 {
-    auto const authorization = request.headerValue(http::field::authorization);
-    if (not authorization.has_value())
-        return makeErrorResponse(http::status::unauthorized, request);
+    auto const maybeHttpRequest = request.asHttpRequest();
+    ASSERT(maybeHttpRequest.has_value(), "Got not a http request in Get");
+    auto const& httpRequest =
+        maybeHttpRequest->get();  // NOLINT(bugprone-unchecked-optional-access)
+    auto const version = httpRequest.version();
+    auto const keepAlive = httpRequest.keep_alive();
+    auto const respond = [&request](http::response<http::string_body> response) {
+        return Response{std::move(response), request};
+    };
 
-    auto const token = parseAuthorizationHeader(*authorization);
-    if (not token.has_value())
-        return makeErrorResponse(token.error(), request);
-
-    if (auto const authorized = handler_->authorize(*token); not authorized.has_value())
-        return makeErrorResponse(authorized.error(), request);
-
-    auto const target = request.target();
-    ASSERT(target.has_value(), "Got not a http request in Get");
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-    auto const parsedTarget = parseCacheRequestTarget(*target);
-    if (not parsedTarget.has_value())
-        return makeErrorResponse(parsedTarget.error(), request);
-    auto const& after = *parsedTarget;
+    auto const checked = checkCacheRequest(httpRequest, *handler_);
+    if (not checked.has_value())
+        return respond(checked.error());
+    auto const& after = *checked;
 
     std::optional<std::expected<std::string, CacheSharingError>> chunk;
     util::CoroutineGroup coroutineGroup{yield, 1};
@@ -145,7 +82,7 @@ CacheSharingServerHandler::operator()(
         // The task will never run: complete it here, otherwise the group asserts when destroyed
         (*onTaskComplete)();  // NOLINT(bugprone-unchecked-optional-access)
         coroutineGroup.asyncWait(yield);
-        return makeErrorResponse(http::status::service_unavailable, request, "Server is too busy");
+        return respond(makeCacheBusyResponse(version, keepAlive));
     }
 
     // Put the coroutine to sleep until the foreign task is done
@@ -154,11 +91,9 @@ CacheSharingServerHandler::operator()(
     auto result = *std::move(chunk);  // NOLINT(bugprone-unchecked-optional-access)
 
     if (not result.has_value())
-        return makeErrorResponse(result.error(), request);
+        return respond(makeCacheErrorResponse(result.error(), version, keepAlive));
 
-    return Response{
-        makeHttpResponse(http::status::ok, *std::move(result), kOctetStream, request), request
-    };
+    return respond(makeCacheChunkResponse(*std::move(result), version, keepAlive));
 }
 
 }  // namespace web::ng

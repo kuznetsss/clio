@@ -25,6 +25,7 @@
 #include "util/log/Logger.hpp"
 #include "util/requests/SslContext.hpp"
 #include "web/AdminVerificationStrategy.hpp"
+#include "web/CacheSharingServerHandler.hpp"
 #include "web/RPCServerHandler.hpp"
 #include "web/Server.hpp"
 #include "web/dosguard/DOSGuard.hpp"
@@ -249,7 +250,14 @@ ClioApplication::run(bool const useNgWebServer)
         config_, backend, rpcEngine, etl, dosGuard
     );
 
-    auto const expectedHttpServer = web::makeHttpServer(config_, ioc, dosGuard, handler, cache);
+    auto const expectedHttpServer = web::makeHttpServer(
+        config_,
+        ioc,
+        dosGuard,
+        handler,
+        cache,
+        std::make_shared<web::CacheSharingServerHandler const>(cacheSharingHandler, workQueue)
+    );
     if (not expectedHttpServer.has_value()) {
         LOG(util::LogService::fatal()) << expectedHttpServer.error();
         return EXIT_FAILURE;
