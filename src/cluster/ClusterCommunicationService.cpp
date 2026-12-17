@@ -1,5 +1,6 @@
 #include "cluster/ClusterCommunicationService.hpp"
 
+#include "cluster/CacheDonors.hpp"
 #include "cluster/CacheSharingState.hpp"
 #include "data/BackendInterface.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
@@ -20,6 +21,7 @@ ClusterCommunicationService::ClusterCommunicationService(
     std::unique_ptr<etl::WriterStateInterface> writerState,
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
     std::shared_ptr<CacheSharingState const> cacheSharingState,
+    std::shared_ptr<CacheDonors> cacheDonors,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval
 )
@@ -34,6 +36,7 @@ ClusterCommunicationService::ClusterCommunicationService(
       )
     , writerDecider_(ctx_, std::move(writerState))
     , cacheLoaderDecider_(ctx_, std::move(cacheLoadingState))
+    , cacheDonors_(std::move(cacheDonors))
 {
 }
 
@@ -48,6 +51,9 @@ ClusterCommunicationService::run()
     });
     backend_.subscribeToNewState([this](auto&&... args) {
         cacheLoaderDecider_.onNewState(std::forward<decltype(args)>(args)...);
+    });
+    backend_.subscribeToNewState([this](auto&&... args) {
+        cacheDonors_->onNewState(std::forward<decltype(args)>(args)...);
     });
     backend_.run();
 }
@@ -83,15 +89,18 @@ ClusterCommunicationService::make(
         cacheLoadingState->allowLoading();
     }
     auto cacheLoadingStateClone = cacheLoadingState->clone();
+    auto const cacheDonors = std::make_shared<CacheDonors>();
     return MakeResult{
         .service = std::make_unique<ClusterCommunicationService>(
             std::move(backend),
             std::move(writerState),
             std::move(cacheLoadingState),
-            cacheSharingStatePtr
+            cacheSharingStatePtr,
+            cacheDonors
         ),
         .cacheLoadingState = std::move(cacheLoadingStateClone),
         .cacheSharingState = cacheSharingStatePtr,
+        .cacheDonors = cacheDonors,
     };
 }
 

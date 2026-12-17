@@ -4,6 +4,7 @@ target_sources(
     clio_cluster
     PRIVATE
         Backend.cpp
+        CacheDonors.cpp
         CacheLoaderDecider.cpp
         CacheSharingState.cpp
         CacheSource.cpp

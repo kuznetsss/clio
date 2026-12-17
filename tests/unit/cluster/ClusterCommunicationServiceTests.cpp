@@ -1,4 +1,6 @@
+#include "cluster/CacheDonors.hpp"
 #include "cluster/CacheSharingState.hpp"
+#include "cluster/CacheSource.hpp"
 #include "cluster/ClioNode.hpp"
 #include "cluster/ClusterCommunicationService.hpp"
 #include "data/BackendInterface.hpp"
@@ -47,6 +49,7 @@ struct ClusterCommunicationServiceTest : util::prometheus::WithPrometheus, MockB
             std::nullopt,
             std::make_unique<MockWriterState>()
         );
+    std::shared_ptr<CacheDonors> cacheDonors = std::make_shared<CacheDonors>();
 
     static constexpr std::chrono::milliseconds kShortInterval{1};
 
@@ -129,6 +132,7 @@ TEST_F(ClusterCommunicationServiceTest, BackendReadsAndWritesData)
         std::move(writerState),
         std::move(cacheLoadingState),
         cacheSharingState,
+        cacheDonors,
         kShortInterval,
         kShortInterval
     };
@@ -178,6 +182,7 @@ TEST_F(ClusterCommunicationServiceTest, MetricsGetsNewStateFromBackend)
         std::move(writerState),
         std::move(cacheLoadingState),
         cacheSharingState,
+        cacheDonors,
         kShortInterval,
         kShortInterval
     };
@@ -228,6 +233,7 @@ TEST_F(ClusterCommunicationServiceTest, WriterDeciderCallsWriterStateMethodsAcco
         std::move(writerState),
         std::move(cacheLoadingState),
         cacheSharingState,
+        cacheDonors,
         kShortInterval,
         kShortInterval
     };
@@ -263,6 +269,7 @@ TEST_F(ClusterCommunicationServiceTest, StopHaltsBackendOperations)
         std::move(writerState),
         std::move(cacheLoadingState),
         cacheSharingState,
+        cacheDonors,
         kShortInterval,
         kShortInterval
     };
@@ -274,6 +281,48 @@ TEST_F(ClusterCommunicationServiceTest, StopHaltsBackendOperations)
     auto const countAfterStop = backendOperationsCount.load();
     std::this_thread::sleep_for(std::chrono::milliseconds{50});
     EXPECT_EQ(backendOperationsCount.load(), countAfterStop);
+}
+
+TEST_F(ClusterCommunicationServiceTest, CacheDonorsGetAdvertisingNodeFromBackend)
+{
+    auto const otherUuid = makeUuid(0x02);
+    auto otherNode = makeNode(otherUuid, ClioNode::DbRole::Writer);
+    otherNode.cacheSource = CacheSource{
+        .ipAddress = boost::asio::ip::make_address("10.0.0.2"),
+        .port = 1234,
+        .sslRequired = true,
+        .token = "token",
+    };
+
+    BackendInterface::ClioNodesDataFetchResult const fetchResult{
+        std::vector<std::pair<boost::uuids::uuid, std::string>>{
+            {otherUuid, nodeToJson(otherNode)},
+        }
+    };
+    ON_CALL(*backend_, fetchClioNodesData).WillByDefault(testing::Return(fetchResult));
+
+    ClusterCommunicationService service{
+        backend_,
+        std::move(writerState),
+        std::move(cacheLoadingState),
+        cacheSharingState,
+        cacheDonors,
+        kShortInterval,
+        kShortInterval
+    };
+
+    service.run();
+
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{1};
+    while (cacheDonors->get().empty() and std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+    service.stop();
+
+    EXPECT_THAT(
+        cacheDonors->get(),
+        testing::ElementsAre(CacheDonor{.uuid = otherUuid, .source = *otherNode.cacheSource})
+    );
 }
 
 namespace {
@@ -358,6 +407,8 @@ TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeNever)
     ASSERT_NE(result->cacheSharingState, nullptr);
     EXPECT_FALSE(result->cacheSharingState->isServing());
     EXPECT_EQ(result->cacheSharingState->dump(), std::nullopt);
+    ASSERT_NE(result->cacheDonors, nullptr);
+    EXPECT_TRUE(result->cacheDonors->get().empty());
 }
 
 TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithIpAddress)
@@ -378,6 +429,8 @@ TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithIpAddress)
     EXPECT_FALSE(source->sslRequired);
     EXPECT_EQ(source->token.size(), 64);
     EXPECT_TRUE(result->cacheSharingState->isTokenValid(source->token));
+    ASSERT_NE(result->cacheDonors, nullptr);
+    EXPECT_TRUE(result->cacheDonors->get().empty());
 }
 
 TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithoutIp)

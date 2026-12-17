@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cluster/Backend.hpp"
+#include "cluster/CacheDonors.hpp"
 #include "cluster/CacheLoaderDecider.hpp"
 #include "cluster/CacheSharingState.hpp"
 #include "cluster/Concepts.hpp"
@@ -37,6 +38,7 @@ class ClusterCommunicationService : public ClusterCommunicationServiceTag {
     Metrics metrics_;
     WriterDecider writerDecider_;
     CacheLoaderDecider cacheLoaderDecider_;
+    std::shared_ptr<CacheDonors> cacheDonors_;
 
 public:
     /**
@@ -57,6 +59,7 @@ public:
      * @param cacheLoadingState State controlling cache loading permission for this node.
      * @param cacheSharingState State deciding whether this node advertises itself as a cache
      * source.
+     * @param cacheDonors The donor list the service updates on every cluster read.
      * @param readInterval The interval to read messages from the cluster.
      * @param writeInterval The interval to write messages to the cluster.
      */
@@ -65,6 +68,7 @@ public:
         std::unique_ptr<etl::WriterStateInterface> writerState,
         std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
         std::shared_ptr<CacheSharingState const> cacheSharingState,
+        std::shared_ptr<CacheDonors> cacheDonors,
         std::chrono::steady_clock::duration readInterval = kDefaultReadInterval,
         std::chrono::steady_clock::duration writeInterval = kDefaultWriteInterval
     );
@@ -101,6 +105,9 @@ public:
      *
      * The @c cacheSharingState is the same instance the service uses to advertise this node as a
      * cache source, so the caller can pass it to the handler serving the cache to other nodes.
+     *
+     * The @c cacheDonors is the donor list the service updates on every cluster read, so the caller
+     * can pass it to the cache loader.
      */
     struct MakeResult {
         std::unique_ptr<ClusterCommunicationService> service;  ///< The constructed service
@@ -108,6 +115,9 @@ public:
             cacheLoadingState;  ///< Clone of cache loading state for use by the cache loader
         /// Cache sharing state shared with the service, for use by the cache serving handler
         std::shared_ptr<CacheSharingState const> cacheSharingState;
+        /// Donor list fed by the service, for use by the cache loader; unused until loading the
+        /// cache over the network is implemented
+        std::shared_ptr<CacheDonorsInterface const> cacheDonors;
     };
 
     /**
@@ -123,9 +133,9 @@ public:
      * @param config The application configuration
      * @param backend The data backend
      * @param state The shared ETL system state
-     * @return A MakeResult containing the service, a cache loading state clone and the cache
-     * sharing state; or an error message if the cache sharing configuration is invalid or the
-     * advertised address can't be resolved
+     * @return A MakeResult containing the service, a cache loading state clone, the cache sharing
+     * state and the cache donor list; or an error message if the cache sharing configuration is
+     * invalid or the advertised address can't be resolved
      */
     static std::expected<MakeResult, std::string>
     make(

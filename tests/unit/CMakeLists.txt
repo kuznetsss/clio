@@ -35,6 +35,7 @@ target_sources(
         # Cluster
         cluster/AdvertisedIpTests.cpp
         cluster/BackendTests.cpp
+        cluster/CacheDonorsTests.cpp
         cluster/CacheLoaderDeciderTests.cpp
         cluster/CacheSharingStateTests.cpp
         cluster/CacheSourceTests.cpp
