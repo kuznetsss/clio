@@ -525,7 +525,6 @@ getClioConfig()
                 ConfigValue{ConfigType::String}.optional().withConstraint(gValidateIpAddressOnly),
             },
             {"cache.share.ip_command", ConfigValue{ConfigType::String}.optional()},
-            {"cache.share.require_ssl", ConfigValue{ConfigType::Boolean}.defaultValue(false)},
 
             {
                 "log.channels.[].channel",

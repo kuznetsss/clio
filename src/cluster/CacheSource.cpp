@@ -18,7 +18,6 @@ namespace {
 struct JsonFields {
     static constexpr std::string_view const kIpAddress = "ip_address";
     static constexpr std::string_view const kPort = "port";
-    static constexpr std::string_view const kSslRequired = "ssl_required";
     static constexpr std::string_view const kToken = "token";
 };
 
@@ -30,7 +29,6 @@ tag_invoke(boost::json::value_from_tag, boost::json::value& jv, CacheSource cons
     jv = {
         {JsonFields::kIpAddress, source.ipAddress.to_string()},
         {JsonFields::kPort, static_cast<std::int64_t>(source.port)},
-        {JsonFields::kSslRequired, source.sslRequired},
         {JsonFields::kToken, source.token},
     };
 }
@@ -54,8 +52,6 @@ tag_invoke(boost::json::value_to_tag<CacheSource>, boost::json::value const& jv)
     if (port < 1 or port > std::numeric_limits<std::uint16_t>::max())
         throw std::runtime_error("Invalid cache source port");
 
-    auto const sslRequired = obj.at(JsonFields::kSslRequired).as_bool();
-
     auto const& token = obj.at(JsonFields::kToken).as_string();
     if (token.empty())
         throw std::runtime_error("Cache source token must not be empty");
@@ -63,7 +59,6 @@ tag_invoke(boost::json::value_to_tag<CacheSource>, boost::json::value const& jv)
     return CacheSource{
         .ipAddress = ipAddress,
         .port = static_cast<std::uint16_t>(port),
-        .sslRequired = sslRequired,
         .token = std::string{token},
     };
 }

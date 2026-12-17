@@ -374,7 +374,6 @@ TEST_F(ClioNodeTest, FromSetsCacheSourceWhenSharing)
     CacheSource const source{
         .ipAddress = boost::asio::ip::make_address("10.0.0.1"),
         .port = 51233,
-        .sslRequired = true,
         .token = std::string(64, 'a'),
     };
     CacheSharingState const cacheSharingState{

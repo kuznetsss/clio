@@ -290,7 +290,6 @@ TEST_F(ClusterCommunicationServiceTest, CacheDonorsGetAdvertisingNodeFromBackend
     otherNode.cacheSource = CacheSource{
         .ipAddress = boost::asio::ip::make_address("10.0.0.2"),
         .port = 1234,
-        .sslRequired = true,
         .token = "token",
     };
 
@@ -426,7 +425,6 @@ TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithIpAddress)
     ASSERT_TRUE(source.has_value());
     EXPECT_EQ(source->ipAddress, boost::asio::ip::make_address("10.0.0.1"));
     EXPECT_EQ(source->port, 1234);
-    EXPECT_FALSE(source->sslRequired);
     EXPECT_EQ(source->token.size(), 64);
     EXPECT_TRUE(result->cacheSharingState->isTokenValid(source->token));
     ASSERT_NE(result->cacheDonors, nullptr);

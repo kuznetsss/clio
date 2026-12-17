@@ -28,7 +28,6 @@ makeSource(std::string const& ip, std::uint16_t port)
     return CacheSource{
         .ipAddress = boost::asio::ip::make_address(ip),
         .port = port,
-        .sslRequired = false,
         .token = "token-" + ip,
     };
 }

@@ -431,12 +431,6 @@ This document provides a list of all available Clio configuration properties in 
                      "failure, a timeout or an invalid output stops Clio at startup. Can't be set "
                      "together with `cache.share.ip_address`.",
         },
-        KV{
-            .key = "cache.share.require_ssl",
-            .value = "If true, other nodes must load the cache from this node over SSL/TLS and "
-                     "plain connections are refused. Requires `ssl_cert_file` and "
-                     "`ssl_key_file` to be set.",
-        },
         KV{.key = "log.channels.[].channel", .value = "The name of the log channel."},
         KV{.key = "log.channels.[].level", .value = "The log level for the specific log channel."},
         KV{

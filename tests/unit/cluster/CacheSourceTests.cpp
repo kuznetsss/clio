@@ -33,7 +33,6 @@ validCacheSourceJson()
     return {
         {"ip_address", "10.0.0.1"},
         {"port", 51233},
-        {"ssl_required", true},
         {"token", "secret"},
     };
 }
@@ -73,7 +72,6 @@ INSTANTIATE_TEST_SUITE_P(
                 CacheSource{
                     .ipAddress = boost::asio::ip::make_address("10.0.0.1"),
                     .port = 51233,
-                    .sslRequired = false,
                     .token = "token-v4",
                 },
         },
@@ -83,7 +81,6 @@ INSTANTIATE_TEST_SUITE_P(
                 CacheSource{
                     .ipAddress = boost::asio::ip::make_address("2001:db8::1"),
                     .port = 65535,
-                    .sslRequired = true,
                     .token = "token-v6",
                 },
         }
@@ -98,10 +95,9 @@ TEST_P(CacheSourceRoundTripTest, SerializeAndParse)
 
     ASSERT_TRUE(json.is_object()) << json;
     auto const& obj = json.as_object();
-    EXPECT_EQ(obj.size(), 4);
+    EXPECT_EQ(obj.size(), 3);
     EXPECT_EQ(obj.at("ip_address").as_string(), source.ipAddress.to_string());
     EXPECT_EQ(obj.at("port").as_int64(), source.port);
-    EXPECT_EQ(obj.at("ssl_required").as_bool(), source.sslRequired);
     EXPECT_EQ(obj.at("token").as_string(), source.token);
 
     auto const parsed = boost::json::value_to<CacheSource>(boost::json::parse(serialize(json)));
@@ -136,10 +132,6 @@ INSTANTIATE_TEST_SUITE_P(
             .json = withoutField("ip_address")
         },
         MalformedCacheSourceBundle{.testName = "MissingPort", .json = withoutField("port")},
-        MalformedCacheSourceBundle{
-            .testName = "MissingSslRequired",
-            .json = withoutField("ssl_required")
-        },
         MalformedCacheSourceBundle{.testName = "MissingToken", .json = withoutField("token")},
         MalformedCacheSourceBundle{
             .testName = "IpAddressWrongType",
@@ -166,10 +158,6 @@ INSTANTIATE_TEST_SUITE_P(
         MalformedCacheSourceBundle{
             .testName = "PortHugeUnsigned",
             .json = withField("port", std::numeric_limits<std::uint64_t>::max())
-        },
-        MalformedCacheSourceBundle{
-            .testName = "SslRequiredWrongType",
-            .json = withField("ssl_required", 1)
         },
         MalformedCacheSourceBundle{.testName = "TokenWrongType", .json = withField("token", 42)},
         MalformedCacheSourceBundle{.testName = "TokenEmpty", .json = withField("token", "")}
@@ -217,7 +205,6 @@ struct ClioNodeCacheSourceTest : testing::Test {
     CacheSource const cacheSource{
         .ipAddress = boost::asio::ip::make_address("::1"),
         .port = 51233,
-        .sslRequired = true,
         .token = "secret",
     };
 

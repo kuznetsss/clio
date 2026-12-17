@@ -86,8 +86,7 @@ CacheSharingState::make(
     if (auto const& source = advertised.value(); source.has_value()) {
         util::Logger const log{"ClusterCommunication"};
         LOG(log.info()) << "Cache sharing is enabled, advertised cache source: "
-                        << source->ipAddress.to_string() << ":" << source->port
-                        << ", SSL required: " << (source->sslRequired ? "true" : "false");
+                        << source->ipAddress.to_string() << ":" << source->port;
     }
 
     return CacheSharingState{*mode, std::move(advertised).value(), std::move(writerState)};
@@ -111,15 +110,6 @@ CacheSharingState::makeAdvertisedSource(util::config::ClioConfigDefinition const
     if (mode == Mode::Never)
         return std::nullopt;
 
-    auto const sslRequired = config.get<bool>("cache.share.require_ssl");
-    if (sslRequired and
-        (not config.getValueView("ssl_cert_file").hasValue() or
-         not config.getValueView("ssl_key_file").hasValue())) {
-        return std::unexpected{
-            "cache.share.require_ssl is true but ssl_cert_file or ssl_key_file is not set"
-        };
-    }
-
     auto ipAddress = impl::resolveAdvertisedIp(
         config.maybeValue<std::string>("cache.share.ip_address"),
         config.maybeValue<std::string>("cache.share.ip_command")
@@ -137,7 +127,6 @@ CacheSharingState::makeAdvertisedSource(util::config::ClioConfigDefinition const
     return CacheSource{
         .ipAddress = *ipAddress,
         .port = config.get<std::uint16_t>("server.port"),
-        .sslRequired = sslRequired,
         .token = std::move(token).value(),
     };
 }

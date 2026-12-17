@@ -513,14 +513,6 @@ This document provides a list of all available Clio configuration properties in 
 - **Constraints**: None
 - **Description**: A shell command that prints the IP address to advertise to other nodes as the address to load the cache from. It runs once at startup via `/bin/sh -c` with a 5 second timeout. Its output, with surrounding whitespace trimmed, must be exactly an IPv4 or IPv6 address. A command failure, a timeout or an invalid output stops Clio at startup. Can't be set together with `cache.share.ip_address`.
 
-### cache.share.require_ssl
-
-- **Required**: True
-- **Type**: boolean
-- **Default value**: `False`
-- **Constraints**: None
-- **Description**: If true, other nodes must load the cache from this node over SSL/TLS and plain connections are refused. Requires `ssl_cert_file` and `ssl_key_file` to be set.
-
 ### log.channels.[].channel
 
 - **Required**: False

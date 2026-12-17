@@ -513,7 +513,6 @@ struct ClioConfigCacheShareTest : testing::Test {
 TEST_F(ClioConfigCacheShareTest, Defaults)
 {
     EXPECT_EQ(config.get<std::string>("cache.share.mode"), "never");
-    EXPECT_FALSE(config.get<bool>("cache.share.require_ssl"));
     EXPECT_FALSE(config.maybeValue<std::string>("cache.share.ip_address").has_value());
     EXPECT_FALSE(config.maybeValue<std::string>("cache.share.ip_command").has_value());
 }
@@ -526,8 +525,7 @@ TEST_F(ClioConfigCacheShareTest, ParseValidValues)
             "share": {
                 "mode": "when_not_writing",
                 "ip_address": "2001:db8::1",
-                "ip_command": "echo 10.0.0.1",
-                "require_ssl": true
+                "ip_command": "echo 10.0.0.1"
             }
         }
     })JSON")
@@ -538,7 +536,6 @@ TEST_F(ClioConfigCacheShareTest, ParseValidValues)
     EXPECT_EQ(config.get<std::string>("cache.share.mode"), "when_not_writing");
     EXPECT_EQ(config.get<std::string>("cache.share.ip_address"), "2001:db8::1");
     EXPECT_EQ(config.get<std::string>("cache.share.ip_command"), "echo 10.0.0.1");
-    EXPECT_TRUE(config.get<bool>("cache.share.require_ssl"));
 }
 
 TEST_F(ClioConfigCacheShareTest, ParseInvalidValues)

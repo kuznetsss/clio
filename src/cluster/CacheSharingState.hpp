@@ -66,9 +66,9 @@ public:
     /**
      * @brief Create a CacheSharingState from the `cache.share` config section.
      *
-     * Unless `cache.share.mode` is `never`, this also checks the SSL settings, resolves the
-     * advertised address (which may run `cache.share.ip_command`), generates a new random token and
-     * logs the advertised address; see makeAdvertisedSource().
+     * Unless `cache.share.mode` is `never`, this also resolves the advertised address (which may
+     * run `cache.share.ip_command`), generates a new random token and logs the advertised address;
+     * see makeAdvertisedSource().
      *
      * @param config The application configuration
      * @param writerState Read-only view of the writer state, used to check eligibility
@@ -127,8 +127,6 @@ private:
      * @brief Build the cache source this node advertises, from the config.
      *
      * With Mode::Never nothing is read and std::nullopt is returned. Otherwise:
-     * - if `cache.share.require_ssl` is set, both `ssl_cert_file` and `ssl_key_file` must be set
-     *   (only their presence is checked);
      * - the address is resolved from `cache.share.ip_address` or `cache.share.ip_command`;
      * - the port is `server.port`;
      * - a new random token is generated.

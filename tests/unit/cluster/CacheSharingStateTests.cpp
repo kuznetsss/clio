@@ -30,7 +30,6 @@ makeSource()
     return CacheSource{
         .ipAddress = boost::asio::ip::make_address("10.0.0.1"),
         .port = 51233,
-        .sslRequired = false,
         .token = kToken,
     };
 }
@@ -324,8 +323,8 @@ struct CacheSharingStateMakeTest : testing::Test {
 
 TEST_F(CacheSharingStateMakeTest, NeverReadsNothing)
 {
-    // require_ssl without cert and key and no IP would both be errors in any other mode
-    auto const config = makeConfig(R"({"cache": {"share": {"require_ssl": true}}})");
+    // A failing ip_command would be an error in any other mode
+    auto const config = makeConfig(R"({"cache": {"share": {"ip_command": "exit 1"}}})");
 
     auto const state = CacheSharingState::make(config, std::move(writerState));
 
@@ -347,7 +346,6 @@ TEST_F(CacheSharingStateMakeTest, IpAddress)
     ASSERT_TRUE(source.has_value());
     EXPECT_EQ(source->ipAddress, boost::asio::ip::make_address("10.0.0.1"));
     EXPECT_EQ(source->port, 1234);
-    EXPECT_FALSE(source->sslRequired);
     EXPECT_EQ(source->token.size(), 64);
     EXPECT_TRUE(state->isTokenValid(source->token));
 }
@@ -374,44 +372,4 @@ TEST_F(CacheSharingStateMakeTest, NoIp)
 
     ASSERT_FALSE(state.has_value());
     EXPECT_THAT(state.error(), testing::HasSubstr("cache.share.ip_address"));
-}
-
-TEST_F(CacheSharingStateMakeTest, RequireSslWithoutCertAndKey)
-{
-    auto const config = makeConfig(
-        R"({"cache": {"share": {"mode": "always", "ip_address": "10.0.0.1", "require_ssl": true}}})"
-    );
-
-    auto const state = CacheSharingState::make(config, std::move(writerState));
-
-    ASSERT_FALSE(state.has_value());
-    EXPECT_THAT(state.error(), testing::HasSubstr("require_ssl"));
-}
-
-TEST_F(CacheSharingStateMakeTest, RequireSslWithOnlyCert)
-{
-    auto const config = makeConfig(
-        R"({"cache": {"share": {"mode": "always", "ip_address": "10.0.0.1", "require_ssl": true}},
-            "ssl_cert_file": "/some/cert"})"
-    );
-
-    auto const state = CacheSharingState::make(config, std::move(writerState));
-
-    ASSERT_FALSE(state.has_value());
-    EXPECT_THAT(state.error(), testing::HasSubstr("require_ssl"));
-}
-
-TEST_F(CacheSharingStateMakeTest, RequireSslWithCertAndKey)
-{
-    auto const config = makeConfig(
-        R"({"cache": {"share": {"mode": "always", "ip_address": "10.0.0.1", "require_ssl": true}},
-            "ssl_cert_file": "/some/cert", "ssl_key_file": "/some/key"})"
-    );
-
-    auto const state = CacheSharingState::make(config, std::move(writerState));
-
-    ASSERT_TRUE(state.has_value()) << state.error();
-    auto const source = state->dump();
-    ASSERT_TRUE(source.has_value());
-    EXPECT_TRUE(source->sslRequired);
 }

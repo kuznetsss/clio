@@ -15,7 +15,6 @@ namespace cluster {
 struct CacheSource {
     boost::asio::ip::address ipAddress;  ///< The IP address other nodes connect to
     std::uint16_t port;                  ///< The port other nodes connect to
-    bool sslRequired;                    ///< Whether other nodes must connect over SSL/TLS
     /// The bearer token other nodes send in the `Authorization` header; generated per node start
     std::string token;
 
