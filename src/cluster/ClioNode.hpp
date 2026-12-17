@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/CacheSource.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
@@ -63,18 +64,21 @@ struct ClioNode {
     std::optional<CacheSource> cacheSource = std::nullopt;
 
     /**
-     * @brief Create a ClioNode from writer state and cache loading state.
+     * @brief Create a ClioNode from writer state, cache loading state and cache sharing state.
      *
      * @param uuid The UUID of the node
      * @param writerState Read-only view of the writer state to determine the node's database role
      * @param cacheLoadingState The cache loading state to determine if cache is being loaded
-     * @return A ClioNode with the current time and role derived from writerState
+     * @param cacheSharingState The cache sharing state to determine the advertised cache source
+     * @return A ClioNode with the current time, role derived from writerState and cache source
+     * from cacheSharingState
      */
     static ClioNode
     from(
         Uuid uuid,
         etl::WriterStateViewInterface const& writerState,
-        data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
+        data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState,
+        CacheSharingState const& cacheSharingState
     );
 };
 

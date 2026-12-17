@@ -36,6 +36,7 @@ target_sources(
         cluster/AdvertisedIpTests.cpp
         cluster/BackendTests.cpp
         cluster/CacheLoaderDeciderTests.cpp
+        cluster/CacheSharingStateTests.cpp
         cluster/CacheSourceTests.cpp
         cluster/ClioNodeTests.cpp
         cluster/ClusterCommunicationServiceTests.cpp
@@ -43,6 +44,7 @@ target_sources(
         cluster/MetricsTests.cpp
         cluster/RepeatedTaskTests.cpp
         cluster/ShellCommandTests.cpp
+        cluster/TokenTests.cpp
         cluster/WriterDeciderTests.cpp
         # ETL
         etl/AmendmentBlockHandlerTests.cpp

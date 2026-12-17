@@ -118,8 +118,14 @@ ClioApplication::run(bool const useNgWebServer)
 
     auto systemState = etl::SystemState::makeSystemState(config_);
 
-    auto [clusterCommunicationService, cacheLoadingState] =
+    auto clusterMakeResult =
         cluster::ClusterCommunicationService::make(config_, backend, systemState);
+    if (not clusterMakeResult.has_value()) {
+        LOG(util::LogService::fatal()) << clusterMakeResult.error();
+        return EXIT_FAILURE;
+    }
+    auto clusterCommunicationService = std::move(clusterMakeResult->service);
+    auto cacheLoadingState = std::move(clusterMakeResult->cacheLoadingState);
     clusterCommunicationService->run();
 
     auto const amendmentCenter = std::make_shared<data::AmendmentCenter const>(backend);

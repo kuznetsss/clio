@@ -1,3 +1,4 @@
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/ClioNode.hpp"
 #include "cluster/ClusterCommunicationService.hpp"
 #include "data/BackendInterface.hpp"
@@ -8,14 +9,16 @@
 #include "util/MockWriterState.hpp"
 #include "util/NameGenerator.hpp"
 #include "util/config/ConfigDefinition.hpp"
-#include "util/config/ConfigValue.hpp"
-#include "util/config/Types.hpp"
+#include "util/config/ConfigFileJson.hpp"
 #include "util/prometheus/Prometheus.hpp"
 
+#include <boost/asio/ip/address.hpp>
 #include <boost/json/object.hpp>
+#include <boost/json/parse.hpp>
 #include <boost/json/serialize.hpp>
 #include <boost/json/value_from.hpp>
 #include <boost/uuid/uuid.hpp>
+#include <fmt/format.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -24,6 +27,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <semaphore>
 #include <string>
 #include <thread>
@@ -37,6 +41,12 @@ struct ClusterCommunicationServiceTest : util::prometheus::WithPrometheus, MockB
     NiceMockWriterState& writerStateRef = *writerState;
     std::unique_ptr<NiceMockLedgerCacheLoadingState> cacheLoadingState =
         std::make_unique<NiceMockLedgerCacheLoadingState>();
+    std::shared_ptr<CacheSharingState const> cacheSharingState =
+        std::make_shared<CacheSharingState const>(
+            CacheSharingState::Mode::Never,
+            std::nullopt,
+            std::make_unique<MockWriterState>()
+        );
 
     static constexpr std::chrono::milliseconds kShortInterval{1};
 
@@ -118,6 +128,7 @@ TEST_F(ClusterCommunicationServiceTest, BackendReadsAndWritesData)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         kShortInterval,
         kShortInterval
     };
@@ -166,6 +177,7 @@ TEST_F(ClusterCommunicationServiceTest, MetricsGetsNewStateFromBackend)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         kShortInterval,
         kShortInterval
     };
@@ -215,6 +227,7 @@ TEST_F(ClusterCommunicationServiceTest, WriterDeciderCallsWriterStateMethodsAcco
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         kShortInterval,
         kShortInterval
     };
@@ -249,6 +262,7 @@ TEST_F(ClusterCommunicationServiceTest, StopHaltsBackendOperations)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         kShortInterval,
         kShortInterval
     };
@@ -261,6 +275,30 @@ TEST_F(ClusterCommunicationServiceTest, StopHaltsBackendOperations)
     std::this_thread::sleep_for(std::chrono::milliseconds{50});
     EXPECT_EQ(backendOperationsCount.load(), countAfterStop);
 }
+
+namespace {
+
+util::config::ClioConfigDefinition
+makeServiceConfig(std::string const& jsonString)
+{
+    auto json = boost::json::parse(jsonString).as_object();
+    // server.ip and server.port are required by the Clio config; tests may override them
+    auto& server = json["server"];
+    if (not server.is_object())
+        server = boost::json::object{};
+    server.as_object().emplace("ip", "0.0.0.0");
+    server.as_object().emplace("port", 51233);
+
+    auto config = util::config::getClioConfig();
+    auto const errors = config.parse(util::config::ConfigFileJson{std::move(json)});
+    if (errors.has_value()) {
+        for (auto const& e : *errors)
+            ADD_FAILURE() << e.error;
+    }
+    return config;
+}
+
+}  // namespace
 
 struct ClusterCommunicationServiceMakeTestBundle {
     std::string testName;
@@ -293,17 +331,61 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(ClusterCommunicationServiceMakeTest, LoadingAllowedMatchesConfig)
 {
     auto const& param = GetParam();
-    util::config::ClioConfigDefinition const config{{
-        {
-            "cache.limit_load_in_cluster",
-            util::config::ConfigValue{util::config::ConfigType::Boolean}.defaultValue(
-                param.limitLoadInCluster
-            ),
-        },
-    }};
+    auto const config = makeServiceConfig(
+        fmt::format(R"({{"cache": {{"limit_load_in_cluster": {}}}}})", param.limitLoadInCluster)
+    );
 
     auto const result = ClusterCommunicationService::make(config, backend_, systemState);
 
-    ASSERT_NE(result.cacheLoadingState, nullptr);
-    EXPECT_EQ(result.cacheLoadingState->isLoadingAllowed(), not param.limitLoadInCluster);
+    ASSERT_TRUE(result.has_value()) << result.error();
+    ASSERT_NE(result->cacheLoadingState, nullptr);
+    EXPECT_EQ(result->cacheLoadingState->isLoadingAllowed(), not param.limitLoadInCluster);
+}
+
+struct ClusterCommunicationServiceMakeCacheShareTest : util::prometheus::WithPrometheus,
+                                                       MockBackendTest {
+    std::shared_ptr<etl::SystemState> systemState = std::make_shared<etl::SystemState>();
+};
+
+TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeNever)
+{
+    backend_->cache().setFull();
+    auto const config = makeServiceConfig(R"({"cache": {"share": {"mode": "never"}}})");
+
+    auto const result = ClusterCommunicationService::make(config, backend_, systemState);
+
+    ASSERT_TRUE(result.has_value()) << result.error();
+    ASSERT_NE(result->cacheSharingState, nullptr);
+    EXPECT_FALSE(result->cacheSharingState->isServing());
+    EXPECT_EQ(result->cacheSharingState->dump(), std::nullopt);
+}
+
+TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithIpAddress)
+{
+    backend_->cache().setFull();
+    auto const config = makeServiceConfig(
+        R"({"cache": {"share": {"mode": "always", "ip_address": "10.0.0.1"}}, "server": {"port": 1234}})"
+    );
+
+    auto const result = ClusterCommunicationService::make(config, backend_, systemState);
+
+    ASSERT_TRUE(result.has_value()) << result.error();
+    ASSERT_NE(result->cacheSharingState, nullptr);
+    auto const source = result->cacheSharingState->dump();
+    ASSERT_TRUE(source.has_value());
+    EXPECT_EQ(source->ipAddress, boost::asio::ip::make_address("10.0.0.1"));
+    EXPECT_EQ(source->port, 1234);
+    EXPECT_FALSE(source->sslRequired);
+    EXPECT_EQ(source->token.size(), 64);
+    EXPECT_TRUE(result->cacheSharingState->isTokenValid(source->token));
+}
+
+TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeAlwaysWithoutIp)
+{
+    auto const config = makeServiceConfig(R"({"cache": {"share": {"mode": "always"}}})");
+
+    auto const result = ClusterCommunicationService::make(config, backend_, systemState);
+
+    ASSERT_FALSE(result.has_value());
+    EXPECT_THAT(result.error(), testing::HasSubstr("cache.share.ip_address"));
 }

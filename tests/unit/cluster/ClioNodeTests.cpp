@@ -1,9 +1,12 @@
+#include "cluster/CacheSharingState.hpp"
+#include "cluster/CacheSource.hpp"
 #include "cluster/ClioNode.hpp"
 #include "util/MockLedgerCacheLoadingState.hpp"
 #include "util/MockWriterState.hpp"
 #include "util/NameGenerator.hpp"
 #include "util/TimeUtils.hpp"
 
+#include <boost/asio/ip/address.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 #include <boost/json/value_from.hpp>
@@ -16,8 +19,10 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 using namespace cluster;
 
@@ -254,6 +259,11 @@ struct ClioNodeFromTest : ClioNodeTest, testing::WithParamInterface<ClioNodeFrom
 
     MockWriterState writerState;
     MockLedgerCacheLoadingState cacheLoadingState;
+    CacheSharingState const cacheSharingState{
+        CacheSharingState::Mode::Never,
+        std::nullopt,
+        std::make_unique<MockWriterState>()
+    };
 };
 
 INSTANTIATE_TEST_SUITE_P(
@@ -340,7 +350,7 @@ TEST_P(ClioNodeFromTest, FromWriterState)
         .WillOnce(testing::Return(param.cacheIsCurrentlyLoading));
 
     auto const beforeTime = std::chrono::system_clock::now();
-    auto const node = ClioNode::from(uuid, writerState, cacheLoadingState);
+    auto const node = ClioNode::from(uuid, writerState, cacheLoadingState, cacheSharingState);
     auto const afterTime = std::chrono::system_clock::now();
 
     EXPECT_EQ(node.uuid, uuid);
@@ -350,4 +360,30 @@ TEST_P(ClioNodeFromTest, FromWriterState)
     EXPECT_EQ(node.cacheIsCurrentlyLoading, param.cacheIsCurrentlyLoading);
     EXPECT_GE(node.updateTime, beforeTime);
     EXPECT_LE(node.updateTime, afterTime);
+    EXPECT_EQ(node.cacheSource, std::nullopt);
+}
+
+TEST_F(ClioNodeTest, FromSetsCacheSourceWhenSharing)
+{
+    NiceMockWriterState const writerState;
+    NiceMockLedgerCacheLoadingState const cacheLoadingState;
+    auto sharingWriterState = std::make_unique<NiceMockWriterState>();
+    ON_CALL(*sharingWriterState, isCacheFull()).WillByDefault(testing::Return(true));
+    ON_CALL(*sharingWriterState, isCacheDisabled()).WillByDefault(testing::Return(false));
+
+    CacheSource const source{
+        .ipAddress = boost::asio::ip::make_address("10.0.0.1"),
+        .port = 51233,
+        .sslRequired = true,
+        .token = std::string(64, 'a'),
+    };
+    CacheSharingState const cacheSharingState{
+        CacheSharingState::Mode::Always, source, std::move(sharingWriterState)
+    };
+
+    auto const node = ClioNode::from(
+        std::make_shared<boost::uuids::uuid>(), writerState, cacheLoadingState, cacheSharingState
+    );
+
+    EXPECT_EQ(node.cacheSource, source);
 }

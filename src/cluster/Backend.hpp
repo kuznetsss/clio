@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/ClioNode.hpp"
 #include "cluster/impl/RepeatedTask.hpp"
 #include "data/BackendInterface.hpp"
@@ -53,6 +54,7 @@ private:
     std::shared_ptr<data::BackendInterface> backend_;
     std::unique_ptr<etl::WriterStateViewInterface const> writerState_;
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState_;
+    std::shared_ptr<CacheSharingState const> cacheSharingState_;
 
     impl::RepeatedTask<boost::asio::thread_pool> readerTask_;
     impl::RepeatedTask<boost::asio::thread_pool> writerTask_;
@@ -69,6 +71,7 @@ public:
      * @param backend Interface to the backend database
      * @param writerState Read-only view of the writer state, used to report this node's state
      * @param cacheLoadingState State controlling whether this node is allowed to load the cache
+     * @param cacheSharingState State deciding whether this node advertises itself as a cache source
      * @param readInterval How often to read cluster state from the backend
      * @param writeInterval How often to write this node's state to the backend
      */
@@ -77,6 +80,7 @@ public:
         std::shared_ptr<data::BackendInterface> backend,
         std::unique_ptr<etl::WriterStateViewInterface const> writerState,
         std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
+        std::shared_ptr<CacheSharingState const> cacheSharingState,
         std::chrono::steady_clock::duration readInterval,
         std::chrono::steady_clock::duration writeInterval
     );

@@ -5,6 +5,7 @@ target_sources(
     PRIVATE
         Backend.cpp
         CacheLoaderDecider.cpp
+        CacheSharingState.cpp
         CacheSource.cpp
         ClioNode.cpp
         ClusterCommunicationService.cpp
@@ -13,6 +14,7 @@ target_sources(
         impl/AdvertisedIp.cpp
         impl/FallbackRecoveryTimer.cpp
         impl/ShellCommand.cpp
+        impl/Token.cpp
 )
 
 target_link_libraries(clio_cluster PRIVATE clio_util clio_data Boost::process)

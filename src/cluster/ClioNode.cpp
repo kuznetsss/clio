@@ -1,5 +1,6 @@
 #include "cluster/ClioNode.hpp"
 
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/CacheSource.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/WriterState.hpp"
@@ -40,7 +41,8 @@ ClioNode
 ClioNode::from(
     ClioNode::Uuid uuid,
     etl::WriterStateViewInterface const& writerState,
-    data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState
+    data::cache::LedgerCacheLoadingStateInterface const& cacheLoadingState,
+    CacheSharingState const& cacheSharingState
 )
 {
     auto const dbRole = [&writerState] {
@@ -64,6 +66,7 @@ ClioNode::from(
         .etlStarted = writerState.isEtlStarted(),
         .cacheIsFull = writerState.isCacheFull(),
         .cacheIsCurrentlyLoading = cacheLoadingState.isCurrentlyLoading(),
+        .cacheSource = cacheSharingState.dump(),
     };
 }
 

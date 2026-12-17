@@ -1,5 +1,6 @@
 #include "cluster/Backend.hpp"
 
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/ClioNode.hpp"
 #include "data/BackendInterface.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
@@ -28,12 +29,14 @@ Backend::Backend(
     std::shared_ptr<data::BackendInterface> backend,
     std::unique_ptr<etl::WriterStateViewInterface const> writerState,
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const> cacheLoadingState,
+    std::shared_ptr<CacheSharingState const> cacheSharingState,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval
 )
     : backend_(std::move(backend))
     , writerState_(std::move(writerState))
     , cacheLoadingState_(std::move(cacheLoadingState))
+    , cacheSharingState_(std::move(cacheSharingState))
     , readerTask_(readInterval, ctx)
     , writerTask_(writeInterval, ctx)
     , selfUuid_(std::make_shared<boost::uuids::uuid>(boost::uuids::random_generator{}()))
@@ -104,14 +107,17 @@ Backend::doRead(boost::asio::yield_context yield)
         *expectedNodeData->uuid = uuid;
         otherNodesData.push_back(std::move(expectedNodeData).value());
     }
-    otherNodesData.push_back(ClioNode::from(selfUuid_, *writerState_, *cacheLoadingState_));
+    otherNodesData.push_back(
+        ClioNode::from(selfUuid_, *writerState_, *cacheLoadingState_, *cacheSharingState_)
+    );
     return otherNodesData;
 }
 
 void
 Backend::doWrite()
 {
-    auto const selfData = ClioNode::from(selfUuid_, *writerState_, *cacheLoadingState_);
+    auto const selfData =
+        ClioNode::from(selfUuid_, *writerState_, *cacheLoadingState_, *cacheSharingState_);
     boost::json::value jsonValue{};
     boost::json::value_from(selfData, jsonValue);
     backend_->writeNodeMessage(*selfData.uuid, boost::json::serialize(jsonValue.as_object()));

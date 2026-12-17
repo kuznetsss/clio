@@ -2,6 +2,7 @@
 
 #include "cluster/Backend.hpp"
 #include "cluster/CacheLoaderDecider.hpp"
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/Concepts.hpp"
 #include "cluster/Metrics.hpp"
 #include "cluster/WriterDecider.hpp"
@@ -18,7 +19,9 @@
 #include <boost/uuid/uuid.hpp>
 
 #include <chrono>
+#include <expected>
 #include <memory>
+#include <string>
 
 namespace cluster {
 
@@ -52,6 +55,8 @@ public:
      * @param backend The backend to use for communication.
      * @param writerState The state showing whether clio is writing to the database.
      * @param cacheLoadingState State controlling cache loading permission for this node.
+     * @param cacheSharingState State deciding whether this node advertises itself as a cache
+     * source.
      * @param readInterval The interval to read messages from the cluster.
      * @param writeInterval The interval to write messages to the cluster.
      */
@@ -59,6 +64,7 @@ public:
         std::shared_ptr<data::BackendInterface> backend,
         std::unique_ptr<etl::WriterStateInterface> writerState,
         std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
+        std::shared_ptr<CacheSharingState const> cacheSharingState,
         std::chrono::steady_clock::duration readInterval = kDefaultReadInterval,
         std::chrono::steady_clock::duration writeInterval = kDefaultWriteInterval
     );
@@ -92,11 +98,16 @@ public:
      *
      * The @c cacheLoadingState is a clone whose allowLoading() is connected to the state owned by
      * the service, so the caller can pass it to the cache loader.
+     *
+     * The @c cacheSharingState is the same instance the service uses to advertise this node as a
+     * cache source, so the caller can pass it to the handler serving the cache to other nodes.
      */
     struct MakeResult {
         std::unique_ptr<ClusterCommunicationService> service;  ///< The constructed service
         std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface const>
             cacheLoadingState;  ///< Clone of cache loading state for use by the cache loader
+        /// Cache sharing state shared with the service, for use by the cache serving handler
+        std::shared_ptr<CacheSharingState const> cacheSharingState;
     };
 
     /**
@@ -106,12 +117,17 @@ public:
      * allowed (single-node mode); if false, the cluster will gate permission via
      * CacheLoaderDecider.
      *
+     * Builds the cache sharing state from the @c cache.share section with
+     * CacheSharingState::make().
+     *
      * @param config The application configuration
      * @param backend The data backend
      * @param state The shared ETL system state
-     * @return A MakeResult containing the service and a cache loading state clone
+     * @return A MakeResult containing the service, a cache loading state clone and the cache
+     * sharing state; or an error message if the cache sharing configuration is invalid or the
+     * advertised address can't be resolved
      */
-    static MakeResult
+    static std::expected<MakeResult, std::string>
     make(
         util::config::ClioConfigDefinition const& config,
         std::shared_ptr<BackendInterface> backend,

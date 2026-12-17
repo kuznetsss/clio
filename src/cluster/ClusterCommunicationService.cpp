@@ -1,5 +1,6 @@
 #include "cluster/ClusterCommunicationService.hpp"
 
+#include "cluster/CacheSharingState.hpp"
 #include "data/BackendInterface.hpp"
 #include "data/cache/LedgerCacheLoadingState.hpp"
 #include "etl/SystemState.hpp"
@@ -7,7 +8,9 @@
 #include "util/config/ConfigDefinition.hpp"
 
 #include <chrono>
+#include <expected>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace cluster {
@@ -16,6 +19,7 @@ ClusterCommunicationService::ClusterCommunicationService(
     std::shared_ptr<data::BackendInterface> backend,
     std::unique_ptr<etl::WriterStateInterface> writerState,
     std::unique_ptr<data::cache::LedgerCacheLoadingStateInterface> cacheLoadingState,
+    std::shared_ptr<CacheSharingState const> cacheSharingState,
     std::chrono::steady_clock::duration readInterval,
     std::chrono::steady_clock::duration writeInterval
 )
@@ -24,6 +28,7 @@ ClusterCommunicationService::ClusterCommunicationService(
           std::move(backend),
           writerState->clone(),
           cacheLoadingState->clone(),
+          std::move(cacheSharingState),
           readInterval,
           writeInterval
       )
@@ -58,7 +63,7 @@ ClusterCommunicationService::stop()
     backend_.stop();
 }
 
-ClusterCommunicationService::MakeResult
+std::expected<ClusterCommunicationService::MakeResult, std::string>
 ClusterCommunicationService::make(
     util::config::ClioConfigDefinition const& config,
     std::shared_ptr<BackendInterface> backend,
@@ -66,6 +71,13 @@ ClusterCommunicationService::make(
 )
 {
     auto const& cache = backend->cache();
+    auto writerState = std::make_unique<etl::WriterState>(std::move(state), cache);
+    auto cacheSharingState = CacheSharingState::make(config, writerState->clone());
+    if (not cacheSharingState.has_value())
+        return std::unexpected{std::move(cacheSharingState).error()};
+    auto const cacheSharingStatePtr =
+        std::make_shared<CacheSharingState const>(std::move(cacheSharingState).value());
+
     auto cacheLoadingState = std::make_unique<data::cache::LedgerCacheLoadingState>(cache);
     if (not config.get<bool>("cache.limit_load_in_cluster")) {
         cacheLoadingState->allowLoading();
@@ -74,10 +86,12 @@ ClusterCommunicationService::make(
     return MakeResult{
         .service = std::make_unique<ClusterCommunicationService>(
             std::move(backend),
-            std::make_unique<etl::WriterState>(std::move(state), cache),
-            std::move(cacheLoadingState)
+            std::move(writerState),
+            std::move(cacheLoadingState),
+            cacheSharingStatePtr
         ),
         .cacheLoadingState = std::move(cacheLoadingStateClone),
+        .cacheSharingState = cacheSharingStatePtr,
     };
 }
 

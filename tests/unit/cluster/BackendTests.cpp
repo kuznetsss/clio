@@ -1,4 +1,5 @@
 #include "cluster/Backend.hpp"
+#include "cluster/CacheSharingState.hpp"
 #include "cluster/ClioNode.hpp"
 #include "data/BackendInterface.hpp"
 #include "util/MockBackendTestFixture.hpp"
@@ -16,6 +17,7 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <semaphore>
 #include <stdexcept>
 #include <string>
@@ -37,6 +39,12 @@ struct ClusterBackendTest : util::prometheus::WithPrometheus, MockBackendTestStr
     MockWriterState& writerStateRef = *writerState;
     std::unique_ptr<NiceMockLedgerCacheLoadingState> cacheLoadingState =
         std::make_unique<NiceMockLedgerCacheLoadingState>();
+    std::shared_ptr<CacheSharingState const> cacheSharingState =
+        std::make_shared<CacheSharingState const>(
+            CacheSharingState::Mode::Never,
+            std::nullopt,
+            std::make_unique<MockWriterState>()
+        );
     testing::StrictMock<
         testing::MockFunction<void(ClioNode::CUuid, std::shared_ptr<Backend::ClusterData const>)>>
         callbackMock;
@@ -63,6 +71,7 @@ TEST_F(ClusterBackendTest, SubscribeToNewState)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -108,6 +117,7 @@ TEST_F(ClusterBackendTest, Stop)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -142,6 +152,7 @@ TEST_F(ClusterBackendTest, FetchClioNodesDataThrowsException)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -182,6 +193,7 @@ TEST_F(ClusterBackendTest, FetchClioNodesDataReturnsDataWithOtherNodes)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -265,6 +277,7 @@ TEST_F(ClusterBackendTest, FetchClioNodesDataReturnsOnlySelfData)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -322,6 +335,7 @@ TEST_F(ClusterBackendTest, FetchClioNodesDataReturnsInvalidJson)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -374,6 +388,7 @@ TEST_F(ClusterBackendTest, FetchClioNodesDataReturnsValidJsonButCannotConvertToC
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -431,6 +446,7 @@ TEST_F(ClusterBackendTest, WriteNodeMessageWritesSelfDataWithRecentTimestampAndD
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -486,6 +502,7 @@ TEST_F(ClusterBackendTest, WriteNodeMessageReflectsCacheIsCurrentlyLoading)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
@@ -527,6 +544,7 @@ TEST_F(ClusterBackendTest, SubscribeToNewStateReflectsCacheIsCurrentlyLoading)
         backend_,
         std::move(writerState),
         std::move(cacheLoadingState),
+        cacheSharingState,
         std::chrono::milliseconds(1),
         std::chrono::milliseconds(1)
     };
