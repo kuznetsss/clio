@@ -35,7 +35,7 @@ CacheSharingState::CacheSharingState(
 }
 
 bool
-CacheSharingState::isServing() const
+CacheSharingState::canShare() const
 {
     auto const modeAllows = [this] {
         switch (mode_) {
@@ -55,7 +55,7 @@ CacheSharingState::isServing() const
 std::optional<CacheSource>
 CacheSharingState::dump() const
 {
-    if (isServing())
+    if (canShare())
         return advertised_;
     return std::nullopt;
 }

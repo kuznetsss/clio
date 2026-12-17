@@ -44,7 +44,7 @@ TEST_F(CacheSharingStateTest, NeverDoesNotQueryWriterState)
 {
     CacheSharingState const state{Mode::Never, std::nullopt, std::move(writerState)};
 
-    EXPECT_FALSE(state.isServing());
+    EXPECT_FALSE(state.canShare());
     EXPECT_EQ(state.dump(), std::nullopt);
 }
 
@@ -54,7 +54,7 @@ struct CacheSharingStateEligibilityTestBundle {
     bool isWriting;
     bool isCacheFull;
     bool isCacheDisabled;
-    bool expectedServing;
+    bool expectedCanShare;
 };
 
 struct CacheSharingStateEligibilityTest
@@ -73,7 +73,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = true,
             .isCacheDisabled = false,
-            .expectedServing = true
+            .expectedCanShare = true
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_Writing_Full_Enabled",
@@ -81,7 +81,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = true,
             .isCacheDisabled = false,
-            .expectedServing = true
+            .expectedCanShare = true
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_NotWriting_NotFull_Enabled",
@@ -89,7 +89,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = false,
             .isCacheDisabled = false,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_Writing_NotFull_Enabled",
@@ -97,7 +97,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = false,
             .isCacheDisabled = false,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_NotWriting_Full_Disabled",
@@ -105,7 +105,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = true,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_Writing_Full_Disabled",
@@ -113,7 +113,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = true,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_NotWriting_NotFull_Disabled",
@@ -121,7 +121,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = false,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "Always_Writing_NotFull_Disabled",
@@ -129,7 +129,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = false,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_NotWriting_Full_Enabled",
@@ -137,7 +137,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = true,
             .isCacheDisabled = false,
-            .expectedServing = true
+            .expectedCanShare = true
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_Writing_Full_Enabled",
@@ -145,7 +145,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = true,
             .isCacheDisabled = false,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_NotWriting_NotFull_Enabled",
@@ -153,7 +153,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = false,
             .isCacheDisabled = false,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_Writing_NotFull_Enabled",
@@ -161,7 +161,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = false,
             .isCacheDisabled = false,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_NotWriting_Full_Disabled",
@@ -169,7 +169,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = true,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_Writing_Full_Disabled",
@@ -177,7 +177,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = true,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_NotWriting_NotFull_Disabled",
@@ -185,7 +185,7 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = false,
             .isCacheFull = false,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         },
         CacheSharingStateEligibilityTestBundle{
             .testName = "WhenNotWriting_Writing_NotFull_Disabled",
@@ -193,13 +193,13 @@ INSTANTIATE_TEST_SUITE_P(
             .isWriting = true,
             .isCacheFull = false,
             .isCacheDisabled = true,
-            .expectedServing = false
+            .expectedCanShare = false
         }
     ),
     tests::util::kNameGenerator
 );
 
-TEST_P(CacheSharingStateEligibilityTest, IsServingAndDump)
+TEST_P(CacheSharingStateEligibilityTest, CanShareAndDump)
 {
     auto const& param = GetParam();
     ON_CALL(writerStateRef, isWriting()).WillByDefault(testing::Return(param.isWriting));
@@ -209,8 +209,8 @@ TEST_P(CacheSharingStateEligibilityTest, IsServingAndDump)
 
     CacheSharingState const state{param.mode, makeSource(), std::move(writerState)};
 
-    EXPECT_EQ(state.isServing(), param.expectedServing);
-    if (param.expectedServing) {
+    EXPECT_EQ(state.canShare(), param.expectedCanShare);
+    if (param.expectedCanShare) {
         EXPECT_EQ(state.dump(), makeSource());
     } else {
         EXPECT_EQ(state.dump(), std::nullopt);
@@ -329,7 +329,7 @@ TEST_F(CacheSharingStateMakeTest, NeverReadsNothing)
     auto const state = CacheSharingState::make(config, std::move(writerState));
 
     ASSERT_TRUE(state.has_value()) << state.error();
-    EXPECT_FALSE(state->isServing());
+    EXPECT_FALSE(state->canShare());
     EXPECT_EQ(state->dump(), std::nullopt);
 }
 

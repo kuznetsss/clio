@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cluster/CacheSource.hpp"
+#include "data/cache/CacheSharingPolicyInterface.hpp"
 #include "etl/WriterState.hpp"
 
 #include <expected>
@@ -20,7 +21,7 @@ namespace cluster {
  *
  * This is the single source of the "eligible to share the cache" decision. It is used both for
  * advertising this node as a cache source to the cluster (@ref dump) and for serving the cache to
- * other nodes (@ref isServing and @ref isTokenValid).
+ * other nodes (@ref canShare and @ref isTokenValid).
  *
  * The node is eligible when the configured mode allows it, the ledger cache is full and the cache
  * is not disabled.
@@ -28,7 +29,7 @@ namespace cluster {
  * @note Thread safe: members are const after construction and the writer state view queries only
  * read atomic values, so the methods can be called from any thread without locking.
  */
-class CacheSharingState {
+class CacheSharingState : public data::cache::CacheSharingPolicyInterface {
 public:
     /**
      * @brief When this node shares its ledger cache, from `cache.share.mode`.
@@ -91,21 +92,21 @@ public:
     parseMode(std::string_view mode);
 
     /**
-     * @brief Whether this node currently shares its ledger cache.
+     * @brief Whether this node can share its ledger cache right now.
      *
      * True if the mode allows sharing (Mode::Always, or Mode::WhenNotWriting while this node is not
      * writing), the cache is full and the cache is not disabled. With Mode::Never no writer state
      * query is made.
      *
-     * @return true if this node shares its ledger cache, false otherwise
+     * @return true if this node can share its ledger cache, false otherwise
      */
     [[nodiscard]] bool
-    isServing() const;
+    canShare() const override;
 
     /**
      * @brief Get the cache source to advertise to the cluster.
      *
-     * @return The advertised cache source if @ref isServing is true, std::nullopt otherwise
+     * @return The advertised cache source if @ref canShare is true, std::nullopt otherwise
      */
     [[nodiscard]] std::optional<CacheSource>
     dump() const;
@@ -120,7 +121,7 @@ public:
      * false otherwise (including an empty @p token)
      */
     [[nodiscard]] bool
-    isTokenValid(std::string_view token) const;
+    isTokenValid(std::string_view token) const override;
 
 private:
     /**

@@ -404,7 +404,7 @@ TEST_F(ClusterCommunicationServiceMakeCacheShareTest, ModeNever)
 
     ASSERT_TRUE(result.has_value()) << result.error();
     ASSERT_NE(result->cacheSharingState, nullptr);
-    EXPECT_FALSE(result->cacheSharingState->isServing());
+    EXPECT_FALSE(result->cacheSharingState->canShare());
     EXPECT_EQ(result->cacheSharingState->dump(), std::nullopt);
     ASSERT_NE(result->cacheDonors, nullptr);
     EXPECT_TRUE(result->cacheDonors->get().empty());

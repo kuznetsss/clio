@@ -11,6 +11,7 @@ target_sources(
         data/AmendmentCenterTests.cpp
         data/BackendCountersTests.cpp
         data/BackendInterfaceTests.cpp
+        data/cache/CacheSharingHandlerTests.cpp
         data/cache/LedgerCacheTests.cpp
         data/cache/LedgerCacheLoadingStateTests.cpp
         data/cache/LedgerCacheSaverTests.cpp
